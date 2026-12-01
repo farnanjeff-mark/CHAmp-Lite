@@ -158,8 +158,8 @@
       '<div style="' + ROW + 'margin-bottom:6px;">' +
         countTile('calved', 'Calved') + countTile('dueSoon', 'Due Soon') + countTile('calvedSince', 'Calved Since') + countTile('inHeat', 'In Heat') +
       '</div>' +
-      '<div style="' + ROW.replace('repeat(4,', 'repeat(3,') + 'margin-bottom:6px;">' +
-        countTile('open', 'Open') + iconTile('fieldCount', '&#9989;', 'Field Cnt') + countTile('flagged', 'Flagged') +
+      '<div style="' + ROW + 'margin-bottom:6px;">' +
+        countTile('open', 'Open') + iconTile('fieldCount', '&#9989;', 'Field Cnt') + countTile('flagged', 'Flagged') + iconTile('farmOps', '&#128668;', 'Farm Ops') +
       '</div>' +
       '<div id="liteStatus" style="margin-top:14px;text-align:center;font-size:12px;color:#0C5A8E;min-height:16px;"></div>' +
     '</div>';
@@ -242,6 +242,7 @@
       var tile = e.target.closest('.lite-tile');
       if(tile){
         var kind = tile.getAttribute('data-tile');
+        if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
         if(Lite.reports && ['calved', 'dueSoon', 'calvedSince', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].indexOf(kind) !== -1){ Lite.reports.open(kind); return; }
         Lite.toast((TILE_NOTES[kind] || 'That screen') + ' opens in a later step');
       }

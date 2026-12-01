@@ -45,10 +45,11 @@
     buyers:          '/buyers?select=*&order=name.asc',
     heat_log:        '/heat_log?select=*&order=heated_at.desc',
     home_stats_settings: '/home_stats_settings?select=*&limit=1',
-    app_settings:    '/app_settings?select=*'
+    app_settings:    '/app_settings?select=*',
+    farm_notes:      '/farm_notes?select=*'   // only read by the Farm Notes extra
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 4, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 5, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -151,6 +152,13 @@
     if(entry.kind === 'insert' && entry.table === 'cows'){
       list = arr('cows'); idx = list.findIndex(function(c){ return c.number === entry.cowNumber; });
       if(idx !== -1){ list[idx] = Object.assign({}, list[idx], row || {}); delete list[idx]._pendingSync; touched.cows = 1; }
+    } else if(entry.kind === 'insert' && entry.table === 'farm_notes'){
+      // held farm notes are not kept in the list; add the sent one to the saved list if there is one
+      var notes = D.farm_notes || cacheRead('farm_notes');
+      if(notes && row){
+        if(!notes.some(function(n){ return n.id === row.id; })) notes.push(row);
+        D.farm_notes = notes; touched.farm_notes = 1;
+      }
     } else if(entry.kind === 'insert'){
       list = arr(entry.table); idx = list.findIndex(function(r){ return r.id === entry.tempId; });
       if(idx !== -1 && row){ list[idx] = row; touched[entry.table] = 1; }
@@ -178,6 +186,7 @@
   // Send held saves in order. If the signal is still gone, stop and keep the rest.
   // If the database refuses one (a real error), drop that one and keep going, same as CHAmp.
   var flushing = false;
+  Lite.isSending = function(){ return flushing; };
   Lite.flush = async function(){
     if(flushing) return { sent: 0, left: Lite.pendingCount() };
     var queue = Lite.getPending();

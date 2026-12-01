@@ -30,10 +30,12 @@ document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.le
 <!-- Each part has a version number. Change a part's number when that part changes, and the phone
      downloads only that part. Everything else comes from the phone's saved copy. -->
 <!-- Extras: NOT loaded at startup. They load when first opened (and are quietly saved for no-signal use). -->
-<script>window.LITE_EXTRAS = {};</script>
-<script src="core.js?v=4"></script>
+<script>window.LITE_EXTRAS = {
+  farm: { file: 'farm.js?v=1', screens: ['farmOps', 'farmNotes'], data: ['farm_notes'] }
+};</script>
+<script src="core.js?v=5"></script>
 <script src="app.js?v=5"></script>
-<script src="home.js?v=9"></script>
+<script src="home.js?v=10"></script>
 <script src="cows.js?v=11"></script>
 <script src="records.js?v=8"></script>
 <script src="reports.js?v=6"></script>
