@@ -1232,6 +1232,12 @@
   }
   // + Med / + Weight / + Note (and the quick-add bar) open CHAmp's forms; the rest come in the next steps
   Lite.addStyles = addStyles;
+  // used by the extras that load later
+  Lite.ensureCowData = function(done){ return ensure(done); };
+  Lite.cowFilters = {
+    matches: function(c, kind, value){ syncData(); return matchesLocationGroupFilter(c, kind, value); },
+    populate: function(rowId, selectId){ syncData(); populateLocationGroupFilter(rowId, selectId); }
+  };
   // a cow's card in a pop-up (Flagged list): same boxes and buttons as the list, plus Close and Full Profile
   Lite.openCardPopup = function(num, reopen, backLabel){
     syncData();

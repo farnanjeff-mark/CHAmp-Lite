@@ -2424,6 +2424,8 @@
   };
   var LISTS = { calving: 'calvings', breeding: 'breeding_records', meds: 'treatments', weights: 'weights', notes: 'general_notes' };
   Lite.records = Lite.records || {};
+  // shared with the extras that load later (field.js, bulk.js), so they save exactly as these forms do
+  Lite.records.shared = { fieldWithOther: fieldWithOther, wireFieldWithOther: wireFieldWithOther, valueOf: valueOf, getMedicineOptions: getMedicineOptions, getReasonOptions: getReasonOptions, addMedicineIfNew: addMedicineIfNew, addReasonIfNew: addReasonIfNew, addBullIfNew: addBullIfNew, addLocationIfNew: addLocationIfNew, addOwnerIfNew: addOwnerIfNew, addGroupIfNew: addGroupIfNew, getLocationOptions: getLocationOptions, getOwnerOptions: getOwnerOptions, getGroupOptions: getGroupOptions, getBullOptionsWithExtras: getBullOptionsWithExtras, computeDueDate: computeDueDate, resolveExpectedDueDate: resolveExpectedDueDate, methodAfterVetCheck: methodAfterVetCheck, clearHeatAfterBreeding: clearHeatAfterBreeding, PREGNANCY_METHOD_OPTIONS: PREGNANCY_METHOD_OPTIONS, saveWeaning: saveWeaning, weaningProblem: weaningProblem, weaningWarning: weaningWarning, weaningStats: weaningStats, calfSexLabel: calfSexLabel, fmtDate: fmtDate, fmtDateShort: fmtDateShort, todayLocal: todayLocal, addFormStyles: addFormStyles };
   Lite.records.removeCow = function(num){ return removeCow(num); };
   Lite.records.vetPreg = function(num){ vetPregProfileModal(num); };
   Lite.records.editBanner = function(key, num){ currentBannerCow = num; var open = { lot: editLotModal, owner: editOwnerModal, group: editGroupModal, season: editHerdSeasonModal, status: editStatusModal, reg: editRegModal }[key]; if(open) open(); };

@@ -162,6 +162,9 @@
       '<div style="' + ROW + 'margin-bottom:6px;">' +
         countTile('open', 'Open') + iconTile('fieldCount', '&#9989;', 'Field Cnt') + countTile('flagged', 'Flagged') + iconTile('farmOps', '&#128668;', 'Farm Ops') +
       '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">' +
+        iconTile('bulk', '&#128295;', 'Bulk') + iconTile('utilities', '&#128736;&#65039;', 'Utilities') +
+      '</div>' +
       '<div id="liteStatus" style="margin-top:14px;text-align:center;font-size:12px;color:#0C5A8E;min-height:16px;"></div>' +
     '</div>';
   }
@@ -244,6 +247,13 @@
       if(tile){
         var kind = tile.getAttribute('data-tile');
         if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
+        if(kind === 'utilities'){ Lite.show('utilities'); return; }
+        if(kind === 'bulk'){
+          if(!Lite.bulk) Lite.toast('Opening Bulk Entry\u2026');
+          Lite.loadExtra('bulk').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.bulk.open(); })
+            .catch(function(){ Lite.toast('Bulk Entry could not be loaded. Check your signal and try again.'); });
+          return;
+        }
         if(kind === 'todo'){
           if(!Lite.todo) Lite.toast('Opening To Do\u2026');
           Lite.loadExtra('todo').then(function(){ if(alive()) Lite.todo.open(); })
@@ -270,6 +280,8 @@
     document.addEventListener('lite:queue', onQueue);
     var onTodos = function(){ if(alive()){ have.todos = true; updateCounts(); } else document.removeEventListener('lite:todos', onTodos); };
     document.addEventListener('lite:todos', onTodos);
+    var onBulk = function(){ if(alive()) updateCounts(); else document.removeEventListener('lite:bulk', onBulk); };
+    document.addEventListener('lite:bulk', onBulk);
     var onDate = function(){ if(alive()){ have.home_stats_settings = true; updateCounts(); } else document.removeEventListener('lite:report-date', onDate); };
     document.addEventListener('lite:report-date', onDate);
   });
