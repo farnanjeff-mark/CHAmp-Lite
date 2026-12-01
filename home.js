@@ -117,10 +117,10 @@
 
   // ---------- look ----------
   var BLUE = 'linear-gradient(135deg,#2E88C4,#0C5A8E)';
-  var tileBox = 'background:' + BLUE + ';border:2px solid #fff;border-radius:10px;min-height:62px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;cursor:pointer;min-width:0;';
+  var tileBox = 'background:' + BLUE + ';border:2px solid #fff;border-radius:10px;min-height:70px;padding:8px 2px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;cursor:pointer;min-width:0;';
   var numStyle = 'font-size:30px;font-weight:400;line-height:1;';
-  var lblStyle = 'font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-align:center;line-height:1.1;';
-  var keyStyle = 'background:#fff;color:#0C5A8E;border:2px solid #2E88C4;border-radius:10px;font-family:Arial,sans-serif;font-size:28px;font-weight:400;padding:12px 0;cursor:pointer;';
+  var lblStyle = 'font-size:14px;font-weight:700;letter-spacing:.02em;text-align:center;line-height:1.1;';
+  var keyStyle = 'background:#fff;color:#0C5A8E;border:2px solid #2E88C4;border-radius:10px;font-family:Arial,sans-serif;font-size:28px;font-weight:400;height:70px;padding:0;letter-spacing:.05em;cursor:pointer;';
 
   function countTile(key, label, more){
     return '<div class="lite-tile" data-tile="' + key + '" role="button" style="' + tileBox + (more || '') + '">' +
@@ -130,7 +130,7 @@
   function iconTile(key, icon, label, more){
     return '<div class="lite-tile" data-tile="' + key + '" role="button" style="' + tileBox + (more || '') + '">' +
       '<span style="font-size:24px;line-height:1;">' + icon + '</span>' +
-      '<span style="' + lblStyle + 'white-space:nowrap;">' + label + '</span></div>';
+      '<span style="' + lblStyle + 'letter-spacing:normal;white-space:nowrap;">' + label + '</span></div>';
   }
   var ROW = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;';
 
@@ -212,21 +212,21 @@
       digits += '<button type="button" class="lite-digit" data-digit="' + d + '" style="' + keyStyle + '">' + d + '</button>';
     });
     return '' +
-    '<div id="liteHome" style="font-family:Arial,sans-serif;position:relative;">' +
-      '<style>#liteTiles.more .lite-tile{min-height:104px;gap:6px;}#liteTiles.more .lite-tile span:first-child{font-size:42px !important;line-height:1;}#liteTiles.more .lite-tile span:last-child{font-size:16px !important;}</style>' +
-      '<div id="liteTopRow" style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px;">' +
-        '<div id="liteProfile" role="button" style="' + tileBox + 'min-height:62px;font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">Profile</div>' +
+    '<div id="liteHome" style="font-family:Arial,sans-serif;position:relative;padding:0 14px;">' +
+      '<style>#liteTiles.more .lite-tile{min-height:104px !important;gap:6px;}#liteTiles.more .lite-tile span:first-child{font-size:42px !important;line-height:1;}#liteTiles.more .lite-tile span:last-child{font-size:16px !important;}</style>' +
+      '<div id="liteTopRow" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:9px 0 12px;">' +
+        '<div id="liteProfile" role="button" style="' + tileBox + 'font-size:14px;font-weight:700;letter-spacing:.02em;"><span style="font-size:24px;line-height:1;">&#128046;</span>Profile</div>' +
         iconTile('tally', '&#128290;', 'Tally') + countTile('todo', 'To Do') + countTile('activity', 'Activity') +
       '</div>' +
-      '<div id="litePad" style="position:relative;max-width:280px;margin:0 auto 14px;padding:16px 16px 8px;background:' + BLUE + ';border:2px solid #fff;border-radius:20px;">' +
+      '<div id="litePad" style="position:relative;max-width:280px;margin:0 auto 18px;padding:16px 16px 8px;background:' + BLUE + ';border:2px solid #fff;border-radius:20px;">' +
         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px;">' +
-          '<div id="liteDisplay" style="grid-column:span 2;background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:0 4px;min-height:52px;box-sizing:border-box;font-size:30px;font-weight:700;color:#0C5A8E;text-align:center;display:flex;align-items:center;justify-content:center;">&nbsp;</div>' +
+          '<div id="liteDisplay" style="grid-column:span 2;background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:0 4px;min-height:70px;box-sizing:border-box;font-size:30px;font-weight:700;color:#0C5A8E;text-align:center;display:flex;align-items:center;justify-content:center;">&nbsp;</div>' +
           '<button type="button" id="liteBack" style="' + keyStyle + 'font-size:28px;">&#9003;</button>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px;">' + digits +
-          '<div id="liteAddCow" role="button" style="background:#3C9142;border:2px solid #fff;border-radius:10px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;"><span style="font-size:26px;font-weight:700;line-height:1;">+</span><span style="font-size:14px;font-weight:700;text-transform:uppercase;">Add Cow</span></div>' +
+          '<div id="liteAddCow" role="button" style="background:#3C9142;border:2px solid #fff;border-radius:10px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;"><span style="font-size:26px;font-weight:700;line-height:1;">+</span><span style="font-size:14px;font-weight:700;">Add Cow</span></div>' +
           '<button type="button" class="lite-digit" data-digit="0" style="' + keyStyle + '">0</button>' +
-          '<button type="button" id="liteGo" style="background:#3C9142;color:#fff;border:2px solid #fff;border-radius:10px;font-family:Arial,sans-serif;font-size:26px;padding:12px 0;cursor:pointer;">Go</button>' +
+          '<button type="button" id="liteGo" style="background:#3C9142;color:#fff;border:2px solid #fff;border-radius:10px;font-family:Arial,sans-serif;font-size:26px;height:70px;padding:0;letter-spacing:.05em;cursor:pointer;">Go</button>' +
         '</div>' +
       '</div>' +
       '<div id="liteTiles">' + tilesHtml('main') + '</div>' +
