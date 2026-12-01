@@ -9,12 +9,78 @@
 
   Lite.screens = {};
   Lite.register = function(name, fn){ Lite.screens[name] = fn; };
+  var showCount = 0;   // goes up on every screen change, so a slow extra never pops up after you've moved on
+  // the screen name under "Farnan Cattle Company" (CHAmp's style)
+  Lite.setSubtitle = function(text){
+    var el = document.getElementById('liteSubtitle');
+    if(el){ el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; }
+  };
   Lite.show = function(name, args){
     var fn = Lite.screens[name];
-    if(!fn){ Lite.toast('That screen is not built yet'); return; }
+    var extra = fn ? null : extraFor(name);
+    if(!fn && !extra){ Lite.toast('That screen is not built yet'); return; }
+    var mine = ++showCount;
     root.innerHTML = '';
+    Lite.setSubtitle('');
     window.scrollTo(0, 0);
-    fn(root, args || {});
+    if(fn){ fn(root, args || {}); return; }
+    waiting('Loading\u2026', false);
+    Lite.loadExtra(extra).then(function(){
+      if(mine === showCount && Lite.screens[name]) Lite.show(name, args);
+    }).catch(function(){
+      if(mine === showCount) waiting('This part is not on your phone yet, and it could not be loaded. Check your signal.', true, name, args);
+    });
+  };
+  function waiting(message, retry, name, args){
+    var box = 'display:block;width:100%;box-sizing:border-box;background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:13px;margin-bottom:14px;font:700 14px Arial,sans-serif;text-transform:uppercase;color:#2B2620;cursor:pointer;';
+    root.innerHTML = '<button type="button" id="liteWaitHome" style="' + box + '">\ud83c\udfe0 Home</button>' +
+      '<p style="text-align:center;font-size:15px;color:#2B2620;">' + Lite.escapeHtml(message) + '</p>' +
+      (retry ? '<button type="button" id="liteWaitRetry" style="' + box + '">Try Again</button>' : '');
+    document.getElementById('liteWaitHome').addEventListener('click', function(){ Lite.show('home'); });
+    if(retry) document.getElementById('liteWaitRetry').addEventListener('click', function(){ Lite.show(name, args); });
+  }
+
+  // ---------- extras: parts that load only when needed (the list is in index.html) ----------
+  var EXTRA_WAIT_MS = 20000;
+  var extraLoads = {};
+  function extras(){ return window.LITE_EXTRAS || {}; }
+  function extraFor(screen){
+    return Object.keys(extras()).filter(function(k){ return extras()[k].screens.indexOf(screen) !== -1; })[0] || null;
+  }
+  Lite.loadExtra = function(key){
+    if(extraLoads[key]) return extraLoads[key];
+    extraLoads[key] = new Promise(function(resolve, reject){
+      var tag = document.createElement('script');
+      var done = false;
+      function fail(){
+        if(done) return; done = true;
+        clearTimeout(timer); tag.remove(); delete extraLoads[key]; reject(new Error('could not load ' + key));
+      }
+      var timer = setTimeout(fail, EXTRA_WAIT_MS);
+      tag.src = extras()[key].file;
+      tag.onload = function(){ if(done) return; done = true; clearTimeout(timer); resolve(); };
+      tag.onerror = fail;
+      document.body.appendChild(tag);
+    });
+    return extraLoads[key];
+  };
+  // After the home screen is up: quietly save each extra on the phone, one at a time, without running it,
+  // so it opens with no signal. Its list of data is refreshed too. Same saved-parts store as sw.js.
+  var savingStarted = false;
+  Lite.saveExtras = async function(){
+    if(savingStarted) return;
+    savingStarted = true;
+    var keys = Object.keys(extras());
+    for(var i = 0; i < keys.length; i++){
+      var extra = extras()[keys[i]];
+      try{
+        if(window.caches){
+          var store = await caches.open('champlite-parts-v1');
+          if(!(await store.match(extra.file))) await store.add(extra.file);
+        }
+        if(extra.data) await Lite.load(extra.data);
+      }catch(e){ savingStarted = false; }   // no signal: try again next time the home screen loads
+    }
   };
 
   Lite.escapeHtml = function(s){

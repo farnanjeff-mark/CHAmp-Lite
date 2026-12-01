@@ -256,7 +256,7 @@
     }).then(function(r){
       absorb(r);
       return Lite.flush();
-    }).then(function(){ updateStatus(); });
+    }).then(function(){ updateStatus(); if(Lite.saveExtras) Lite.saveExtras(); });
 
     var onQueue = function(){ if(alive()) updateStatus(); else document.removeEventListener('lite:queue', onQueue); };
     document.addEventListener('lite:queue', onQueue);
