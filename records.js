@@ -1,6 +1,6 @@
-/* CHAmp-Lite, part 5: adding, editing and deleting records (version 4: meds, weights, notes, breeding, calving, calf record, banner changes).
+/* CHAmp-Lite, part 5: adding, editing and deleting records (meds, weights, notes, breeding, calving, calf record, banner changes, selling, removing a cow).
  * The forms and saves are CHAmp's own code, copied over, so they save exactly what CHAmp saves.
- * Breeding, calving, banner changes, photos and Remove Cow come in later versions of this part. */
+ * Photos are not in Lite. */
 (function(){
   'use strict';
   var D = Lite.data;
@@ -21,8 +21,153 @@
   function renderCalvingDetail(){ redraw(); } function renderCalvingList(){ redraw(); }
   function getActiveCowNumber(){ return currentBannerCow; } function refreshOpenCowHeaders(){}
   function updateCalvedBadge(){} function updateOpenBadge(){} function updatePregBtBadge(){} function updateSellBadge(){} function updateSyncHoldBadge(){}
-  // Sale details (the Sold pop-up) is step 7; until then the Sold choice is left out so no sale is saved half-filled in.
-  function soldDetailsPopup(){ showToast('Sale details open in a later step'); }
+  // ---- Sold pop-up (CHAmp's code, copied) and Remove Cow ----
+  let buyersList = null;   // [{id, name}] - loaded the first time it is needed (needs signal)
+  function fmtMoneySold(v){
+    const n = Number(v);
+    if(!isFinite(n)) return '';
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: (n % 1 ? 2 : 0), maximumFractionDigits: 2 });
+  }
+  async function ensureBuyers(force){
+    if(buyersList && !force) return buyersList;
+    try{
+      buyersList = await api('/buyers?select=*&order=name.asc', { method:'GET' }) || [];
+    }catch(e){
+      if(!buyersList) buyersList = [];
+    }
+    return buyersList;
+  }
+  async function addBuyerIfNew(name){
+    name = (name || '').trim();
+    if(!name) return null;
+    await ensureBuyers();
+    const found = buyersList.find(b=>b.name.toLowerCase() === name.toLowerCase());
+    if(found) return found.name;
+    const inserted = await api('/buyers', {
+      method:'POST',
+      headers: Object.assign({}, HEADERS, {'Prefer':'return=representation'}),
+      body: JSON.stringify({ name })
+    });
+    buyersList.push(inserted[0]);
+    buyersList.sort((a,b)=>a.name.localeCompare(b.name));
+    return inserted[0].name;
+  }
+  // kind: 'cow' (key = cow number) or 'calf' (key = calving id, rec = the calf record)
+  async function soldDetailsPopup(kind, key, rec){
+    await ensureBuyers();
+    const row = kind === 'cow' ? D.cows.find(c=>c.number === key) : (rec || D.calvings.find(c=>c.id === key));
+    if(!row) return;
+    const who = kind === 'cow' ? ('#' + key) : 'Calf';
+    const curBuyer = row.sold_to || '';
+    const names = buyersList.map(b=>b.name);
+    if(curBuyer && names.indexOf(curBuyer) < 0) names.push(curBuyer);
+    names.sort((a,b)=>a.localeCompare(b));
+    const modal = openModal(`
+      <div class="modal-title" style="color:#2B2620;">Sold — ${escapeHtml(who)}</div>
+      <div style="font-family:Arial,sans-serif;font-size:13px;color:#44627F;margin:-6px 0 12px;">Optional. You can skip this and fill it in later.</div>
+      <div class="field">
+        <label>Buyer</label>
+        <select id="soldBuyerSelect">
+          <option value="">Select buyer</option>
+          ${names.map(n=>`<option value="${escapeHtml(n)}" ${n===curBuyer?'selected':''}>${escapeHtml(n)}</option>`).join('')}
+          <option value="__new__">+ Add new buyer</option>
+        </select>
+      </div>
+      <div class="field hidden" id="soldNewBuyerField">
+        <label>New buyer name</label>
+        <input type="text" id="soldNewBuyer" placeholder="e.g. Clarinda Livestock"/>
+      </div>
+      <div class="field">
+        <label>Date sold</label>
+        <input type="date" id="soldDate" value="${escapeHtml(row.sold_date || todayLocal())}"/>
+      </div>
+      <div class="field">
+        <label>Amount</label>
+        <input type="text" id="soldPrice" inputmode="decimal" placeholder="$" value="${row.sold_price !== null && row.sold_price !== undefined ? escapeHtml(String(row.sold_price)) : ''}"/>
+      </div>
+      <div class="field">
+        <label>Notes</label>
+        <textarea id="soldNotes" rows="2" placeholder="Optional">${escapeHtml(row.sold_notes || '')}</textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="soldSkipBtn">Skip</button>
+        <button class="btn btn-barn" id="soldSaveBtn">Save</button>
+      </div>
+    `);
+    const sel = modal.querySelector('#soldBuyerSelect'), newField = modal.querySelector('#soldNewBuyerField');
+    sel.addEventListener('change', ()=>{
+      newField.classList.toggle('hidden', sel.value !== '__new__');
+      if(sel.value === '__new__') modal.querySelector('#soldNewBuyer').focus();
+    });
+    modal.querySelector('#soldSkipBtn').addEventListener('click', closeModal);
+    modal.querySelector('#soldSaveBtn').addEventListener('click', async ()=>{
+      const btn = modal.querySelector('#soldSaveBtn');
+      const dateVal = modal.querySelector('#soldDate').value || null;
+      const priceRaw = modal.querySelector('#soldPrice').value.replace(/[$,\s]/g,'');
+      let price = null;
+      if(priceRaw !== ''){
+        price = Number(priceRaw);
+        if(!isFinite(price) || price < 0){ showToast('Enter the amount as a number'); return; }
+      }
+      btn.disabled = true;
+      try{
+        let buyer = sel.value === '__new__' ? await addBuyerIfNew(modal.querySelector('#soldNewBuyer').value) : (sel.value || null);
+        if(sel.value === '__new__' && !buyer){ btn.disabled = false; showToast('Type the buyer name'); return; }
+        const body = { sold_date: dateVal, sold_to: buyer, sold_price: price, sold_notes: modal.querySelector('#soldNotes').value.trim() || null };
+        const path = kind === 'cow' ? '/cows?number=eq.' + encodeURIComponent(key) : '/calvings?id=eq.' + encodeURIComponent(key);
+        const updated = await api(path, {
+          method:'PATCH',
+          headers: Object.assign({}, HEADERS, {'Prefer':'return=representation'}),
+          body: JSON.stringify(body)
+        });
+        if(kind === 'cow'){
+          const idx = D.cows.findIndex(c=>c.number === key);
+          if(idx !== -1 && updated && updated[0]) D.cows[idx] = updated[0];
+          saveOfflineCache();
+          closeModal();
+          refreshOpenCowHeaders(); renderList(); renderProfileList();
+        } else {
+          const idx = D.calvings.findIndex(c=>c.id === key);
+          if(idx !== -1 && updated && updated[0]){ D.calvings[idx] = updated[0]; if(rec) Object.assign(rec, updated[0]); }
+          saveOfflineCache();
+          closeModal();    // this pop-up
+          closeModal();    // the calf record screen underneath
+          renderProfileList();
+          if(rec) calfRecordModal(rec);
+        }
+        showToast('Sale details saved');
+      }catch(e){
+        btn.disabled = false;
+        showToast(e && e.isNetworkFailure ? 'Need signal to save sale details' : 'Could not save — try again');
+      }
+    });
+  }
+
+  // Remove Cow: CHAmp's wording and rules (needs signal, can't be undone; the database also deletes all her records).
+  // Lite also drops any of her saves still waiting on this phone, so they can't be sent after she is gone.
+  async function removeCow(num){
+    if(!num) return;
+    if(!confirm(`Remove cow #${num} and ALL its records (treatments, notes, calvings, weights, breeding, and photos)? This can't be undone.`)) return;
+    if(Lite.isSending()){ showToast('A save is being sent. Try again in a moment.'); return; }
+    const LISTS = ['treatments','calvings','general_notes','weights','breeding_records','cow_photos'];
+    try{
+      await api('/cows?number=eq.' + encodeURIComponent(num), { method:'DELETE' });
+    }catch(e){ showToast('Could not remove — try again'); return; }
+    const calfIds = (D.calvings || []).filter(c=>c.cow_number===num).map(c=>c.id);
+    const gone = new Set(calfIds);
+    LISTS.concat(['calf_treatments','calf_weights']).forEach(n=>(D[n] || []).forEach(r=>{ if(r.cow_number===num || gone.has(r.calving_id)) gone.add(r.id); }));
+    getPendingWrites().forEach(w=>{
+      const b = w.body || {};
+      if(w.cowNumber===num || b.cow_number===num || gone.has(b.calving_id) || gone.has(w.recordId)) removePendingWrite(w.localId);
+    });
+    if(D.cows){ D.cows = D.cows.filter(c=>c.number!==num); Lite.saveCopy('cows'); }
+    LISTS.forEach(n=>{ if(D[n]){ D[n] = D[n].filter(r=>r.cow_number!==num); Lite.saveCopy(n); } });
+    ['calf_treatments','calf_weights'].forEach(n=>{ if(D[n]){ D[n] = D[n].filter(r=>calfIds.indexOf(r.calving_id)===-1); Lite.saveCopy(n); } });
+    // leave her screen only if it is still the one showing: back where she was opened from, else the cattle list (as CHAmp does)
+    const back = document.getElementById('profileBackBtn');
+    if(document.getElementById('profileView') && back){ if(Lite.cowBack) back.click(); else Lite.show('cattle'); }
+    showToast('Cow removed');
+  }
   function escapeHtml(s){ var d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
   function localDateFromTimestamp(ts){
     if(!ts) return '';
@@ -1181,6 +1326,7 @@
                  <option value="" ${!calvingRecord.calf_outcome ? 'selected' : ''}>Still Active</option>
                  <option value="__promote__">Keeping (Promote to Cow)</option>
                  <option value="__promote_bull__">Keeping as Bull (Promote)</option>
+                 <option value="sold" ${calvingRecord.calf_outcome==='sold' ? 'selected' : ''}>Sold</option>
                           <option value="died" ${calvingRecord.calf_outcome==='died' ? 'selected' : ''}>Died</option>
                </select>
              </div>
@@ -2012,7 +2158,7 @@
         <div class="field">
           <label>Status</label>
           <select id="editStatusSelect">
-            ${STATUS_OPTIONS.filter(s=>s!=='Sold' || currentStatus==='Sold').map(s=>`<option value="${s}" ${s===currentStatus?'selected':''}>${s}</option>`).join('')}
+            ${STATUS_OPTIONS.map(s=>`<option value="${s}" ${s===currentStatus?'selected':''}>${s}</option>`).join('')}
           </select>
         </div>
         <div class="modal-actions">
@@ -2278,6 +2424,7 @@
   };
   var LISTS = { calving: 'calvings', breeding: 'breeding_records', meds: 'treatments', weights: 'weights', notes: 'general_notes' };
   Lite.records = Lite.records || {};
+  Lite.records.removeCow = function(num){ return removeCow(num); };
   Lite.records.vetPreg = function(num){ vetPregProfileModal(num); };
   Lite.records.editBanner = function(key, num){ currentBannerCow = num; var open = { lot: editLotModal, owner: editOwnerModal, group: editGroupModal, season: editHerdSeasonModal, status: editStatusModal, reg: editRegModal }[key]; if(open) open(); };
   Lite.records.openCalf = function(id){ var rec = D.calvings.filter(function(c){ return String(c.id) === String(id); })[0]; if(rec) calfRecordModal(rec); };
