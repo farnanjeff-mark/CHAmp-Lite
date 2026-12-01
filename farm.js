@@ -26,9 +26,11 @@
     root.innerHTML = '<div class="view" id="farmOperationsView">' +
       HOME_BTN + 'style="padding:14px 16px;font-size:16px;margin-bottom:24px;"><span style="font-size:26px;">🏠</span>&nbsp;&nbsp;Home</button>' +
       '<div class="section-label">Other Tools</div>' +
+      '<button class="btn btn-outline btn-full" id="homeEquipmentBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">🔧</span>&nbsp;&nbsp;Equipment Maintenance</button>' +
       '<button class="btn btn-outline btn-full" id="homeFarmNotesBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">📝</span>&nbsp;&nbsp;Farm Notes</button>' +
     '</div>';
     wireHome();
+    document.getElementById('homeEquipmentBtn').addEventListener('click', function(){ Lite.show('equipment'); });
     document.getElementById('homeFarmNotesBtn').addEventListener('click', function(){ Lite.show('farmNotes'); });
   });
 
