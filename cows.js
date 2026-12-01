@@ -221,7 +221,6 @@
         (hasTagNeeded ? '<option value="tag:1">Tag Needed</option>' : '') +
         (hasCalved ? '<option value="calved:1">Calved</option>' : '') +
         (hasPregBt ? '<option value="pregbt:1">Preg BT</option>' : '') +
-        (hasSell ? '<option value="sell:1">Sell</option>' : '') +
         (hasInHeat ? '<option value="heat:1">In Heat</option>' : '') +
         (hasSpring ? '<option value="herd:Spring">Spring Herd</option>' : '') +
         (hasFall ? '<option value="herd:Fall">Fall Herd</option>' : '');
@@ -452,15 +451,58 @@
         cb.addEventListener('click', e=> e.stopPropagation());
         cb.addEventListener('change', async e=>{
           e.stopPropagation();
+          const cow = cows.find(c=>c.number===cb.dataset.num);
+          const row = container.querySelector('[data-flag-note-for="'+CSS.escape(cb.dataset.num)+'"]');
+          const noteInput = row ? row.querySelector('.flag-note-input') : null;
+          const hasNote = !!((noteInput && noteInput.value.trim()) || (cow && cow.flag_note));
+          if(!cb.checked && hasNote && !confirm('Unchecking Flagged will erase this cow\'s note. Erase it?')){
+            cb.checked = true; return;
+          }
           await toggleNeedsEntry(cb.dataset.num, cb.checked);
-              updateFlaggedBadge();
+          if(row){ row.style.display = cb.checked ? 'block' : 'none'; if(!cb.checked && noteInput) noteInput.value = ''; if(cb.checked && noteInput){ flagNoteAutosize(noteInput); noteInput.focus(); } }
+          updateFlaggedBadge();
           const filterRow = document.getElementById('profileLotFilterRow');
           if(filterRow) populateLocationGroupFilter('profileLotFilterRow', 'profileLocationGroupFilter');
         });
       });
+      container.querySelectorAll('.flag-note-input').forEach(inp=>{
+        inp.addEventListener('click', e=> e.stopPropagation());
+        inp.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
+        inp.addEventListener('input', ()=> flagNoteAutosize(inp));
+        inp.addEventListener('change', ()=> saveFlagNote(inp.dataset.num, inp.value));
+        flagNoteAutosize(inp);
+      });
+    }
+    function flagNoteAutosize(inp){
+      if(!inp.offsetParent) return;   // hidden right now; sized when it is shown
+      inp.style.height = 'auto';
+      inp.style.height = Math.max(inp.scrollHeight + 2, 38) + 'px';
+    }
+    async function saveFlagNote(num, text){
+      const note = String(text || '').trim() || null;
+      const body = { flag_note: note };
+      try{
+        const updated = await api('/cows?number=eq.' + encodeURIComponent(num), {
+          method:'PATCH',
+          headers: Object.assign({}, HEADERS, {'Prefer':'return=representation'}),
+          body: JSON.stringify(body)
+        });
+        const idx = cows.findIndex(c=>c.number===num);
+        if(idx !== -1) cows[idx] = updated[0];
+        saveOfflineCache();
+      }catch(e){
+        if(e && e.isNetworkFailure){
+          const idx = cows.findIndex(c=>c.number===num);
+          if(idx !== -1) cows[idx] = Object.assign({}, cows[idx], body);
+          queuePendingWrite({ localId: makeLocalId('pw'), kind: 'update', table: 'cows', field: 'flag_note', cowNumber: num,
+            method: 'PATCH', path: '/cows?number=eq.' + encodeURIComponent(num), body });
+          saveOfflineCache();
+          showToast('Saved on this phone — will sync when you have signal');
+        } else { showToast('Could not save the note — try again'); }
+      }
     }
     async function toggleNeedsEntry(num, checked){
-      const body = { needs_entry: checked };
+      const body = checked ? { needs_entry: true } : { needs_entry: false, flag_note: null };
       try{
         const updated = await api('/cows?number=eq.' + encodeURIComponent(num), {
           method:'PATCH',
@@ -807,17 +849,17 @@
         <div style="background:#fff;border:2px solid #0C5A8E;border-radius:18px;box-shadow:0 1px 2px rgba(43,38,32,.10), 0 6px 16px rgba(43,38,32,.14);overflow:hidden;margin-bottom:18px;${inactiveStyle}">
           <div data-open-num="${escapeHtml(cow.number)}" style="cursor:pointer;">
             <div class="card-head">
-              <div style="display:flex;align-items:center;gap:8px;">${cardTagBoxHtml(cow)}${statusBadgeHtml(cow)}</div>
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">${cardTagBoxHtml(cow)}${statusBadgeHtml(cow)}</div>
               <div class="card-tap">Tap for Profile &rsaquo;</div>
             </div>
             <div class="card-body">
               <div class="card-panel">
                 ${cardRegBoxHtml(cow)}
                 <div class="flag-row"><span class="flag-txt">Calved</span>${calvedCheckboxHtml(cow)}</div>
-                <div class="flag-row"><span class="flag-txt">Flag</span>${needsEntryCheckboxHtml(cow)}</div>
                 <div class="flag-row"><span class="flag-txt">Open</span>${openCheckboxHtml(cow)}</div>
                 <div class="flag-row"><span class="flag-txt">In heat</span>${inHeatCheckboxHtml(cow)}</div>
-                <div class="flag-row"><span class="flag-txt">Sell</span>${sellCheckboxHtml(cow)}</div>
+                <div class="flag-row"><span class="flag-txt">Flagged</span>${needsEntryCheckboxHtml(cow)}</div>
+                <div class="flag-note-row" data-flag-note-for="${escapeHtml(cow.number)}" style="display:${cow.needs_entry ? 'block' : 'none'};padding:2px 0 6px;"><textarea class="flag-note-input" data-num="${escapeHtml(cow.number)}" maxlength="200" rows="2" placeholder="Short note…" onclick="event.stopPropagation()" style="width:100%;box-sizing:border-box;padding:7px 9px;font-size:15px;border:1.5px solid #2E88C4;border-radius:6px;font-family:Arial,sans-serif;resize:none;overflow:hidden;display:block;line-height:1.3;">${escapeHtml(cow.flag_note || '')}</textarea></div>
               </div>
               ${cardRecentInfoHtml(cow.number)}
             </div>
@@ -868,7 +910,7 @@
       wireNeedsEntryCheckboxes(listEl);
       wireCalvedCheckboxes(listEl);
       wireOpenCheckboxes(listEl);
-      wireSellCheckboxes(listEl);
+      wireInHeatCheckboxes(listEl);
     }
     function renderProfile(){
       const num = currentProfileCow;
@@ -1190,6 +1232,28 @@
   }
   // + Med / + Weight / + Note (and the quick-add bar) open CHAmp's forms; the rest come in the next steps
   Lite.addStyles = addStyles;
+  // a cow's card in a pop-up (Flagged list): same boxes and buttons as the list, plus Close and Full Profile
+  Lite.openCardPopup = function(num, reopen, backLabel){
+    syncData();
+    var cow = cows.find(function(c){ return String(c.number) === String(num); });
+    if(!cow) return;
+    addStyles();
+    var modal = Lite.openModal('<div class="modal-title" style="display:flex;justify-content:space-between;align-items:center;"><span>Cow #' + escapeHtml(cow.number) + '</span>' +
+      '<button class="modal-top-close-btn" style="background:none;border:none;font-size:26px;color:#a08f6b;cursor:pointer;line-height:1;padding:0 2px;">&times;</button></div>' +
+      '<div id="liteCardPopupBox" style="margin-bottom:14px;">' + quickAddCardHtml(cow) + '</div>' +
+      '<div class="modal-actions"><button class="btn btn-outline" id="liteCardPopupClose">Close</button><button class="btn btn-profile-tool" id="liteCardPopupProfile">Full Profile</button></div>');
+    var box = modal.querySelector('#liteCardPopupBox');
+    wireCards(box);
+    box.querySelectorAll('[data-open-num]').forEach(function(el){ el.onclick = function(e){ e.stopPropagation(); }; });
+    modal.querySelector('.modal-top-close-btn').addEventListener('click', function(){ Lite.closeModal(); });
+    modal.querySelector('#liteCardPopupClose').addEventListener('click', function(){ Lite.closeModal(); });
+    modal.querySelector('#liteCardPopupProfile').addEventListener('click', function(){
+      while(document.querySelector('.modal-backdrop')) Lite.closeModal();   // the pop-up and the list under it
+      Lite.cowBack = reopen ? { screen: 'reportback', args: { action: reopen }, label: backLabel || '← Back' } : null;
+      Lite.show('cow', { num: cow.number });
+    });
+  };
+
   Lite.toggleInHeat = function(num, checked){ return toggleInHeat(num, checked); };
   function addRecord(type, num, calvingId){
     if(type === 'calf'){ if(Lite.records && Lite.records.openCalf) Lite.records.openCalf(calvingId); else showToast('That opens in the next step'); return; }
@@ -1208,7 +1272,7 @@
     wireNeedsEntryCheckboxes(container);
     wireCalvedCheckboxes(container);
     wireOpenCheckboxes(container);
-    wireSellCheckboxes(container);
+    wireInHeatCheckboxes(container);
   }
 
   // ---- the cattle list (Profile button) ----

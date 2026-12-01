@@ -869,7 +869,23 @@
 
   // ---- what the home tiles and cow list call ----
   var NEED = ['cows','breeding_records','calvings','treatments','general_notes','weights','heat_log','home_stats_settings','calf_treatments','calf_weights','app_settings'];
-  var OPENERS = { calved: calvedReportModal, dueSoon: dueSoonModal, calvedSince: calvedSinceModal, open: openCowsReportModal, inHeat: heatReportModal, activity: todaysActivityModal };
+
+  function flaggedNotesModal(){
+    var list = D.cows.filter(function(c){ return c.needs_entry; }).sort(function(a,b){ return Lite.cowNumCmp(a.number, b.number); });
+    var td = 'padding:9px 8px;font-family:Arial,sans-serif;';
+    var body = list.map(function(c,i){ return '<tr data-flag-open="' + escapeHtml(c.number) + '" style="background:' + (i%2===0?'#fff':'#E6F1FB') + ';cursor:pointer;"><td style="' + td + 'font-size:16px;color:#0C447C;"><b>#' + escapeHtml(c.number) + '</b></td><td style="' + td + 'font-size:14px;">' + escapeHtml(c.lot || '') + '</td><td style="' + td + 'font-size:15px;">' + escapeHtml(c.flag_note || '') + '</td></tr>'; }).join('');
+    var modal = Lite.openModal(
+      '<div class="modal-title" style="display:flex;justify-content:space-between;align-items:center;"><span>Flagged Cows</span>' +
+        '<button class="modal-top-close-btn" style="background:none;border:none;font-size:26px;color:#a08f6b;cursor:pointer;line-height:1;padding:0 2px;">&times;</button></div>' +
+      '<div style="font-family:Arial,sans-serif;font-size:13px;color:#0C447C;margin-bottom:10px;">' + list.length + ' flagged cow' + (list.length !== 1 ? 's' : '') + '. Tap a cow to open her card.</div>' +
+      (list.length ? '<div id="flaggedTableWrap" style="overflow-x:auto;margin-bottom:14px;"><table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#0274BA;color:#fff;"><th style="' + td + 'text-align:left;font-size:12px;">Tag #</th><th style="' + td + 'text-align:left;font-size:12px;">Location</th><th style="' + td + 'text-align:left;font-size:12px;">Note</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<p class="empty">No cows are flagged.</p>') +
+      '<div class="modal-actions"><button class="btn btn-outline btn-full" id="closeFlaggedBtn">Close</button></div>');
+    modal.querySelector('.modal-top-close-btn').addEventListener('click', Lite.closeModal);
+    modal.querySelector('#closeFlaggedBtn').addEventListener('click', Lite.closeModal);
+    if(list.length) addReportOutputRow(modal, 'Flagged Cows', '#flaggedTableWrap');
+    modal.querySelectorAll('[data-flag-open]').forEach(function(tr){ tr.addEventListener('click', function(){ Lite.openCardPopup(tr.dataset.flagOpen, flaggedNotesModal, '← Back to Flagged Cows'); }); });
+  }
+  var OPENERS = { flagged: flaggedNotesModal,  calved: calvedReportModal, dueSoon: dueSoonModal, calvedSince: calvedSinceModal, open: openCowsReportModal, inHeat: heatReportModal, activity: todaysActivityModal };
 
   // ---- Field Count and Herd Tally screens ----
   var TOOLS_CSS = '.farm-tally-card{background:var(--paper-raised);border:2px solid var(--ink);border-radius:10px;padding:16px 14px;margin-bottom:14px;}.farm-tally-name{font-family:Arial,sans-serif;font-weight:700;font-size:20px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px dashed var(--line);}.farm-tally-numbers{display:flex;justify-content:space-around;}.farm-tally-item{cursor:pointer;padding:6px 12px;border-radius:8px;text-align:center;}.farm-tally-item:active{background:rgba(0,0,0,.06);}.farm-tally-num{display:block;font-size:30px;font-weight:700;font-family:Arial,sans-serif;line-height:1;}.farm-tally-label{display:block;font-family:Arial,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:5px;}#fieldCountView input[type=checkbox]{flex-shrink:0;}';
@@ -932,8 +948,6 @@
     open: function(kind){
       if(kind === 'fieldCount'){ Lite.show('fieldcount'); return; }
       if(kind === 'tally'){ Lite.show('tally'); return; }
-      if(kind === 'flagged'){ Lite.show('cattle', { filter: 'flag:1' }); return; }
-      if(kind === 'sell'){ Lite.show('cattle', { filter: 'sell:1' }); return; }
       var fn = OPENERS[kind]; if(!fn) return;
       Lite.useSaved(NEED.filter(function(n){ return !Lite.liveAt[n]; }));
       fn();

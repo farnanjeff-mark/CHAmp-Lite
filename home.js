@@ -12,7 +12,7 @@
                      'calf_treatments', 'calf_weights', 'home_stats_settings', 'app_settings'];
   var HOME_ALL    = HOME_FIRST.concat(HOME_REST);
   var NEEDS = {
-    calved: ['cows'], flagged: ['cows'], sell: ['cows'], inHeat: ['cows'],
+    calved: ['cows'], flagged: ['cows'], inHeat: ['cows'],
     open: ['cows', 'breeding_records'],
     dueSoon: ['cows', 'breeding_records', 'calvings'],
     calvedSince: ['cows', 'calvings', 'home_stats_settings'],
@@ -158,8 +158,8 @@
       '<div style="' + ROW + 'margin-bottom:6px;">' +
         countTile('calved', 'Calved') + countTile('dueSoon', 'Due Soon') + countTile('calvedSince', 'Calved Since') + countTile('inHeat', 'In Heat') +
       '</div>' +
-      '<div style="' + ROW + 'margin-bottom:6px;">' +
-        countTile('open', 'Open') + countTile('sell', 'Sell') + iconTile('fieldCount', '&#9989;', 'Field Cnt') + countTile('flagged', 'Flagged') +
+      '<div style="' + ROW.replace('repeat(4,', 'repeat(3,') + 'margin-bottom:6px;">' +
+        countTile('open', 'Open') + iconTile('fieldCount', '&#9989;', 'Field Cnt') + countTile('flagged', 'Flagged') +
       '</div>' +
       '<div id="liteStatus" style="margin-top:14px;text-align:center;font-size:12px;color:#0C5A8E;min-height:16px;"></div>' +
     '</div>';
@@ -167,7 +167,7 @@
 
   var TILE_NOTES = {
     calved: 'The Calved list', dueSoon: 'The Due Soon list', calvedSince: 'Calved Since', activity: 'Today\'s Activity',
-    flagged: 'The Flagged list', open: 'The Open list', sell: 'The Sell list', fieldCount: 'Field Count',
+    flagged: 'The Flagged list', open: 'The Open list', fieldCount: 'Field Count',
     tally: 'Herd Tally', inHeat: 'The In Heat list'
   };
 
@@ -200,7 +200,7 @@
     function updateCounts(){
       if(!alive()) return;
       var c = Lite.homeCounts();
-      ['calved', 'dueSoon', 'calvedSince', 'activity', 'flagged', 'open', 'sell', 'inHeat', 'activity', 'fieldCount', 'tally'].forEach(function(key){
+      ['calved', 'dueSoon', 'calvedSince', 'activity', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].forEach(function(key){
         var el = document.getElementById('n-' + key);
         if(el) el.textContent = ready(key) ? cap(c[key]) : '–';
       });
@@ -242,7 +242,7 @@
       var tile = e.target.closest('.lite-tile');
       if(tile){
         var kind = tile.getAttribute('data-tile');
-        if(Lite.reports && ['calved', 'dueSoon', 'calvedSince', 'flagged', 'open', 'sell', 'inHeat', 'activity', 'fieldCount', 'tally'].indexOf(kind) !== -1){ Lite.reports.open(kind); return; }
+        if(Lite.reports && ['calved', 'dueSoon', 'calvedSince', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].indexOf(kind) !== -1){ Lite.reports.open(kind); return; }
         Lite.toast((TILE_NOTES[kind] || 'That screen') + ' opens in a later step');
       }
     });
