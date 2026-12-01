@@ -1209,7 +1209,7 @@
 
   // Show what the phone has saved right away, then bring in anything older than a minute.
   function ensure(done){
-    Lite.useSaved(NEED.filter(function(n){ return !Lite.data[n]; }));
+    Lite.useSaved(NEED.filter(function(n){ return !Lite.data[n] || Lite.data[n].isBlank; }));
     syncData();
     var stale = NEED.filter(function(n){ return !Lite.liveAt[n] || Date.now() - Lite.liveAt[n] > 60000; });
     var p = stale.length ? Lite.load(stale) : Promise.resolve({});
@@ -1306,7 +1306,7 @@
     sortEl.addEventListener('change', function(){ listState.sort = sortEl.value; renderProfileList(); });
     filterEl.addEventListener('change', function(){ listState.filter = filterEl.value; renderProfileList(); });
     document.getElementById('profilePrintListBtn').addEventListener('click', function(){ Lite.reports.printList(lastFilteredProfileCows); });
-    Lite.useSaved(NEED.filter(function(n){ return !Lite.data[n]; }));
+    Lite.useSaved(NEED.filter(function(n){ return !Lite.data[n] || Lite.data[n].isBlank; }));
     syncData();
     if(Lite.data.cows){ emptyEl.innerHTML = emptyText; draw(); }
     ensure().then(function(){ emptyEl.innerHTML = emptyText; draw(); });

@@ -52,7 +52,7 @@
     equipment_maintenance: '/equipment_maintenance?select=*'
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 7, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 8, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -233,7 +233,16 @@
   // This is what lets the home screen open instantly. Returns the names that had a saved copy.
   Lite.HEADERS = HEADERS;
   // Save the in-memory copy of a table back to the phone (after a change made here).
-  Lite.saveCopy = function(name){ if(Lite.data[name]) cacheWrite(name, Lite.data[name]); };
+  // A "blank" list is a stand-in for one that has not been loaded yet. It is never saved over the phone's copy.
+  Lite.blankList = function(){ return Object.defineProperty([], 'isBlank', { value: true }); };
+  Lite.saveCopy = function(name){ if(Lite.data[name] && !Lite.data[name].isBlank) cacheWrite(name, Lite.data[name]); };
+  // Make sure each named list is there: the one already loaded, or the saved copy, or a blank stand-in.
+  Lite.need = function(names){
+    names.forEach(function(name){
+      if(!Lite.data[name] || Lite.data[name].isBlank) Lite.useSaved([name]);
+      if(!Lite.data[name]) Lite.data[name] = Lite.blankList();
+    });
+  };
   Lite.useSaved = function(names){
     var list = names || Object.keys(TABLES);
     var got = [];
@@ -262,7 +271,7 @@
       }catch(e){
         var cached = cacheRead(name);
         if(cached){ Lite.data[name] = cached; out.saved.push(name); }
-        else { if(!Lite.data[name]) Lite.data[name] = []; out.missing.push(name); }
+        else { if(!Lite.data[name]) Lite.data[name] = Lite.blankList(); out.missing.push(name); }
       }
     }));
     if(out.live.length) storeSet(CACHE_TIME_KEY, new Date().toISOString());

@@ -25,9 +25,8 @@
   var fmtDateShort = S.fmtDateShort;
   var todayLocal = S.todayLocal;
   // use the phone's saved lists first. A list the phone has never had starts empty and is not written back as the saved copy.
-  var blank = {};
-  ['cows', 'calvings', 'weights', 'breeding_records', 'calf_weights'].forEach(function(n){ if(!D[n]) Lite.useSaved([n]); if(!D[n]) D[n] = blank[n] = []; });
-  function keep(names){ names.forEach(function(n){ if(D[n] !== blank[n]) Lite.saveCopy(n); }); }
+  Lite.need(['cows', 'calvings', 'weights', 'breeding_records', 'calf_weights']);
+  function keep(names){ names.forEach(function(n){ Lite.saveCopy(n); }); }
   function saveOfflineCache(){ keep(['cows','weights','breeding_records','calf_weights','calvings']); }
   function activeCalfFor(num){
     return D.calvings.filter(function(c){ return c.cow_number === num && !c.promoted_to_cow_number && !c.calf_outcome; }).sort(function(a,b){ return b.calving_date.localeCompare(a.calving_date); })[0] || null;
@@ -448,18 +447,58 @@
     root.innerHTML = html;
     Lite.ensureCowData();
   }
+  var MENU_HTML = `<div class="view" id="utilitiesView">
+    <button class="btn btn-outline btn-full" id="utilitiesHomeBtn" style="padding:14px 16px;font-size:16px;margin-bottom:24px;"><span style="font-size:26px;">🏠</span>&nbsp;&nbsp;Home</button>
+
+    <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Data</div>
+    <button class="btn btn-nav-tool btn-full" id="exportEverythingBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">📦</span>&nbsp;&nbsp;Export</button>
+    <button class="btn btn-nav-tool btn-full" id="importDataBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">📥</span>&nbsp;&nbsp;Import</button>
+    <button class="btn btn-nav-tool btn-full" id="updateEpdBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🧬</span>&nbsp;&nbsp;Update EPDs</button>
+
+    <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Herd Tools</div>
+    <button class="btn btn-nav-tool btn-full" id="vetPregCheckBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🩺</span>&nbsp;&nbsp;Vet Preg Check</button>
+    <button class="btn btn-nav-tool btn-full" id="quickCalfWeightBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">⚖️</span>&nbsp;&nbsp;Quick Calf Weight</button>
+    <button class="btn btn-nav-tool btn-full" id="quickCowWeightBtn" style="padding:12px 14px;font-size:15px;margin-bottom:12px;"><span style="font-size:20px;">⚖️</span>&nbsp;&nbsp;Quick Cow Weight</button>
+
+    <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Reference Lists</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+      <button class="btn" id="manageBullsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">🐂</span>Breed Lists</button>
+      <button class="btn" id="manageMedsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">💊</span>Meds</button>
+      <button class="btn" id="manageLocationsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">📍</span>Locations</button>
+      <button class="btn" id="manageOwnersBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">👤</span>Owners</button>
+      <button class="btn" id="manageBuyersBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">🤝</span>Buyers</button>
+      <button class="btn" id="manageGroupsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">🐮</span>Groups</button>
+      <button class="btn" id="manageReasonsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">📋</span>Reasons</button>
+    </div>
+
+    <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Records</div>
+    <button class="btn btn-outline btn-full" id="recentlyDeletedBtn" style="text-align:left;display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:14px;margin-bottom:12px;"><span style="font-size:18px;">🗑️</span>Recently Deleted</button>
+
+    <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Help</div>
+    <button class="btn btn-outline btn-full" id="textListEntryBtn" style="padding:11px 14px;font-size:14px;"><span style="font-size:18px;">✉️</span>&nbsp;&nbsp;Text a List</button>
+  </div>
+`;
+  // parts that open a pop-up are fetched when tapped
+  function withPart(key, label, run){
+    var view = el('utilitiesView');
+    if(!Lite[key]) showToast('Opening ' + label + '\u2026');
+    Lite.loadExtra(key).then(function(){ if(view.isConnected && !document.querySelector('.modal-backdrop')) run(Lite[key]); })
+      .catch(function(){ showToast(label + ' could not be loaded. Check your signal and try again.'); });
+  }
   Lite.register('utilities', function(root){
-    var b = function(id, icon, text, gap){ return '<button class="btn btn-nav-tool btn-full" id="'+id+'" style="padding:12px 14px;font-size:15px;margin-bottom:'+gap+'px;"><span style="font-size:20px;">'+icon+'</span>&nbsp;&nbsp;'+text+'</button>'; };
     Lite.addStyles(); S.addFormStyles();
     Lite.setSubtitle('Utilities');
-    root.innerHTML = '<div class="view" id="utilitiesView">' +
-      '<button class="btn btn-outline btn-full" id="utilitiesHomeBtn" style="padding:14px 16px;font-size:16px;margin-bottom:24px;"><span style="font-size:26px;">\ud83c\udfe0</span>&nbsp;&nbsp;Home</button>' +
-      '<div class="section-label" style="font-size:22px;letter-spacing:.02em;">Herd Tools</div>' +
-      b('vetPregCheckBtn','\ud83e\ude7a','Vet Preg Check',8) + b('quickCalfWeightBtn','\u2696\ufe0f','Quick Calf Weight',8) + b('quickCowWeightBtn','\u2696\ufe0f','Quick Cow Weight',12) + '</div>';
+    root.innerHTML = MENU_HTML;
     home('utilitiesHomeBtn');
-    el('vetPregCheckBtn').addEventListener('click', function(){ Lite.show('vetPreg'); });
-    el('quickCalfWeightBtn').addEventListener('click', function(){ Lite.show('qcWeight'); });
-    el('quickCowWeightBtn').addEventListener('click', function(){ Lite.show('qcowWeight'); });
+    var on = function(id, run){ el(id).addEventListener('click', run); };
+    [['vetPregCheckBtn','vetPreg'],['quickCalfWeightBtn','qcWeight'],['quickCowWeightBtn','qcowWeight'],['importDataBtn','importData'],
+     ['manageBullsBtn','manageBulls'],['manageMedsBtn','manageMeds'],['manageLocationsBtn','manageLocations'],['manageOwnersBtn','manageOwners'],
+     ['manageGroupsBtn','manageGroups'],['manageReasonsBtn','manageReasons'],['recentlyDeletedBtn','recentlyDeleted']
+    ].forEach(function(p){ on(p[0], function(){ Lite.show(p[1]); }); });
+    on('exportEverythingBtn', function(){ withPart('tools', 'Export', function(t){ t.exportAll(); }); });
+    on('updateEpdBtn', function(){ withPart('tools', 'Update EPDs', function(t){ t.epd(); }); });
+    on('textListEntryBtn', function(){ withPart('tools', 'Text a List', function(t){ t.textList(); }); });
+    on('manageBuyersBtn', function(){ withPart('lists', 'Buyers', function(l){ l.buyers(); }); });
   });
   Lite.register('vetPreg', function(root){
     open(root, 'Vet Preg Check', `<div class="view" id="vetPregCheckView">

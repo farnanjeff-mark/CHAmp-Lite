@@ -38,9 +38,8 @@
   var fmtDateShort = S.fmtDateShort;
   var todayLocal = S.todayLocal;
   // use the phone's saved lists first. A list the phone has never had starts empty and is not written back as the saved copy.
-  var blank = {};
-  ['cows', 'calvings', 'treatments', 'general_notes', 'breeding_records', 'locations', 'owners', 'cow_groups', 'medicines', 'med_reasons', 'bulls'].forEach(function(n){ if(!D[n]) Lite.useSaved([n]); if(!D[n]) D[n] = blank[n] = []; });
-  function keep(names){ names.forEach(function(n){ if(D[n] !== blank[n]) Lite.saveCopy(n); }); }
+  Lite.need(['cows', 'calvings', 'treatments', 'general_notes', 'breeding_records', 'locations', 'owners', 'cow_groups', 'medicines', 'med_reasons', 'bulls']);
+  function keep(names){ names.forEach(function(n){ Lite.saveCopy(n); }); }
   // CHAmp's dark text and titles in these pop-ups
   openModal = function(html){
     const m = Lite.openModal(html); m.style.color = '#2B2620';
