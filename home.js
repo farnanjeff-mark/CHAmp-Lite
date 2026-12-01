@@ -146,6 +146,7 @@
     ['flagged', 'Flagged', function(m){ return countTile('flagged', 'Flagged', m); }],
     ['farmOps', 'Farm Ops', function(m){ return iconTile('farmOps', '&#128668;', 'Farm Ops', m); }],
     ['bulk', 'Bulk', function(m){ return iconTile('bulk', '&#128295;', 'Bulk', m); }],
+    ['askClaude', 'Ask Claude', function(m){ return iconTile('askClaude', '&#128172;', 'Ask Claude', m); }],
     ['utilities', 'Utilities', function(m){ return iconTile('utilities', '&#128736;&#65039;', 'Utilities', m); }]
   ];
   var LAYOUT_KEY = 'champlite_home_layout';
@@ -177,7 +178,7 @@
       var span = isMore ? (row.length === 1 ? 2 : 1) : (row.length === 2 ? 2 : (row.length === 1 ? 4 : 1));
       var m = span > 1 ? 'grid-column:span ' + span + ';' : '';
       var last = i + per >= show.length;
-      out += '<div style="' + (isMore ? 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;' : ROW) + (last ? '' : 'margin-bottom:6px;') + '">' + row.map(function(k){ return build[k](m); }).join('') + '</div>';
+      out += '<div style="' + (isMore ? 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;' : (row.length === 3 ? ROW.replace('repeat(4', 'repeat(3') : ROW)) + (last ? '' : 'margin-bottom:6px;') + '">' + row.map(function(k){ return build[k](m); }).join('') + '</div>';
     }
     return out;
   }
@@ -312,6 +313,12 @@
         var kind = tile.getAttribute('data-tile');
         if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
         if(kind === 'utilities'){ Lite.show('utilities'); return; }
+        if(kind === 'askClaude'){
+          if(!Lite.askClaude) Lite.toast('Opening Ask Claude\u2026');
+          Lite.loadExtra('askclaude').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.askClaude.open(); })
+            .catch(function(){ Lite.toast('Ask Claude could not be loaded. Check your signal and try again.'); });
+          return;
+        }
         if(kind === 'bulk'){
           if(!Lite.bulk) Lite.toast('Opening Bulk Entry\u2026');
           Lite.loadExtra('bulk').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.bulk.open(); })

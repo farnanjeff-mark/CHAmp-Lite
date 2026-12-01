@@ -838,6 +838,7 @@
   Lite.tools = {
     exportAll: function(){ return exportEverything(); },
     epd: function(){ ready(); openEpdUpdateModal(); },
-    textList: function(){ ready(); textCategoryPickerModal(); }
+    textList: function(){ ready(); textCategoryPickerModal(); },
+    sendText: function(title, entries){ Lite.addStyles(); S.addFormStyles(); sendTextListModal(title, entries, null); }
   };
 })();
