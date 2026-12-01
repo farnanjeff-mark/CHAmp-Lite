@@ -9,10 +9,10 @@
   // Which tables each group of tiles needs.
   var HOME_FIRST  = ['cows'];
   var HOME_REST   = ['breeding_records', 'calvings', 'treatments', 'general_notes', 'weights',
-                     'calf_treatments', 'calf_weights', 'home_stats_settings', 'app_settings'];
+                     'calf_treatments', 'calf_weights', 'home_stats_settings', 'app_settings', 'todos'];
   var HOME_ALL    = HOME_FIRST.concat(HOME_REST);
   var NEEDS = {
-    calved: ['cows'], flagged: ['cows'], inHeat: ['cows'],
+    todo: ['todos'], calved: ['cows'], flagged: ['cows'], inHeat: ['cows'],
     open: ['cows', 'breeding_records'],
     dueSoon: ['cows', 'breeding_records', 'calvings'],
     calvedSince: ['cows', 'calvings', 'home_stats_settings'],
@@ -45,6 +45,7 @@
   Lite.homeCounts = function(){
     var cows = rows('cows'), breeding = byCow(rows('breeding_records'), 'cow_number'), calv = byCow(rows('calvings'), 'cow_number');
     var out = {};
+    out.todo = rows('todos').filter(function(t){ return !t.completed; }).length;
     out.calved  = cows.filter(function(c){ return c.calved; }).length;
     out.flagged = cows.filter(function(c){ return c.needs_entry; }).length;
     out.sell    = cows.filter(function(c){ return c.sell; }).length;
@@ -140,9 +141,9 @@
     });
     return '' +
     '<div id="liteHome" style="font-family:Arial,sans-serif;">' +
-      '<div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px;margin-bottom:18px;">' +
+      '<div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px;">' +
         '<div id="liteProfile" role="button" style="' + tileBox + 'min-height:62px;font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">Profile</div>' +
-        iconTile('tally', '&#128290;', 'Tally') + countTile('activity', 'Activity') +
+        iconTile('tally', '&#128290;', 'Tally') + countTile('todo', 'To Do') + countTile('activity', 'Activity') +
       '</div>' +
       '<div style="max-width:280px;margin:0 auto 14px;padding:16px 16px 8px;background:' + BLUE + ';border:2px solid #fff;border-radius:20px;">' +
         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px;">' +
@@ -200,7 +201,7 @@
     function updateCounts(){
       if(!alive()) return;
       var c = Lite.homeCounts();
-      ['calved', 'dueSoon', 'calvedSince', 'activity', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].forEach(function(key){
+      ['todo', 'calved', 'dueSoon', 'calvedSince', 'activity', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].forEach(function(key){
         var el = document.getElementById('n-' + key);
         if(el) el.textContent = ready(key) ? cap(c[key]) : '–';
       });
@@ -243,6 +244,12 @@
       if(tile){
         var kind = tile.getAttribute('data-tile');
         if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
+        if(kind === 'todo'){
+          if(!Lite.todo) Lite.toast('Opening To Do\u2026');
+          Lite.loadExtra('todo').then(function(){ if(alive()) Lite.todo.open(); })
+            .catch(function(){ Lite.toast('To Do could not be loaded. Check your signal and try again.'); });
+          return;
+        }
         if(Lite.reports && ['calved', 'dueSoon', 'calvedSince', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].indexOf(kind) !== -1){ Lite.reports.open(kind); return; }
         Lite.toast((TILE_NOTES[kind] || 'That screen') + ' opens in a later step');
       }
@@ -261,6 +268,8 @@
 
     var onQueue = function(){ if(alive()) updateStatus(); else document.removeEventListener('lite:queue', onQueue); };
     document.addEventListener('lite:queue', onQueue);
+    var onTodos = function(){ if(alive()){ have.todos = true; updateCounts(); } else document.removeEventListener('lite:todos', onTodos); };
+    document.addEventListener('lite:todos', onTodos);
     var onDate = function(){ if(alive()){ have.home_stats_settings = true; updateCounts(); } else document.removeEventListener('lite:report-date', onDate); };
     document.addEventListener('lite:report-date', onDate);
   });

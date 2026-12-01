@@ -47,11 +47,12 @@
     home_stats_settings: '/home_stats_settings?select=*&limit=1',
     app_settings:    '/app_settings?select=*',
     farm_notes:      '/farm_notes?select=*',  // only read by the Farm Notes extra
+    todos:           '/todos?select=*&order=created_at.asc',   // home count and the To-Do extra
     equipment:       '/equipment?select=*',   // these two only by the Equipment extra
     equipment_maintenance: '/equipment_maintenance?select=*'
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 6, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 7, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
