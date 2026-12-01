@@ -476,7 +476,19 @@
       const initialDate = isEdit ? existingRecord.breed_date : today;
       const initialVetCalls = isEdit ? (existingRecord.vet_calls||'') : '';
       const initialVetDate = isEdit ? (existingRecord.vet_call_date||'') : '';
-      const initialResolved = resolveExpectedDueDate(initialDate, initialVetCalls, isEdit ? existingRecord.pregnancy_method : '', initialVetDate);
+      // The form has no vet boxes (the profile's Vet Preg Check does that). A saved vet check is still used for the due date.
+      // It is dropped only if the breeding date is moved past it. With no vet date saved, an unchanged breeding keeps its due date.
+      function vetDue(dateVal, methodVal){
+        const stale = !!(initialVetDate && dateVal > initialVetDate);
+        const vet = stale ? '' : initialVetCalls.trim();
+        const vetDate = stale ? '' : initialVetDate;
+        if(vet && !vetDate && dateVal === existingRecord.breed_date && (methodVal||'') === (existingRecord.pregnancy_method||'') && existingRecord.expected_due_date){
+          return { stale, vet, vetDate, method: methodVal, resolved: { dueDate: existingRecord.expected_due_date, usedVetCheck: false, diffDays: 0 } };
+        }
+        const usable = vetDate ? vet : '';
+        return { stale, vet, vetDate, method: methodAfterVetCheck(methodVal, dateVal, usable, vetDate), resolved: resolveExpectedDueDate(dateVal, usable, methodVal, vetDate) };
+      }
+      const initialResolved = vetDue(initialDate, isEdit ? existingRecord.pregnancy_method : '').resolved;
       const initialIsOpen = isEdit && existingRecord.pregnancy_status === 'Open';
       const modal = openModal(`
         <div class="modal-title">${isEdit ? 'Edit Breeding' : 'Log Breeding'} — #${escapeHtml(currentBreedingCow)}</div>
@@ -502,15 +514,6 @@
         </div>
         <div id="brdNotOpenFields">
           <div class="field">
-            <label>Vet Calls</label>
-            <textarea id="brdVet" rows="2" placeholder="e.g. 60 (days along, per vet)">${escapeHtml(initialVetCalls)}</textarea>
-          </div>
-          <div class="field">
-            <label>Vet Call Date</label>
-            <input type="date" id="brdVetDate" value="${initialVetDate}"/>
-            <div style="font-family:Arial,sans-serif;font-size:12px;color:#6b6350;margin-top:4px;">The day the vet checked her. Leave blank to use today.</div>
-          </div>
-          <div class="field">
             <label>Expected Due Date</label>
             <input type="text" id="brdDueDisplay" value="${fmtDate(initialResolved.dueDate)}" disabled style="background:#e5ded0;"/>
             <div id="brdDueNote" style="font-family:Arial,sans-serif;font-size:12px;color:#6b6350;margin-top:4px;">${initialResolved.usedVetCheck ? `Adjusted from vet call — ${Math.abs(initialResolved.diffDays)} days off from the breed-date estimate.` : ''}</div>
@@ -531,10 +534,9 @@
       `);
       function refreshDueDateDisplay(){
         const dateVal = modal.querySelector('#brdDate').value;
-        const vetText = modal.querySelector('#brdVet').value;
         const methodVal = modal.querySelector('#brdMethod').value;
         if(!dateVal){ modal.querySelector('#brdDueDisplay').value = ''; modal.querySelector('#brdDueNote').textContent = ''; return; }
-        const resolved = resolveExpectedDueDate(dateVal, vetText, methodVal, modal.querySelector('#brdVetDate').value);
+        const resolved = vetDue(dateVal, methodVal).resolved;
         modal.querySelector('#brdDueDisplay').value = fmtDate(resolved.dueDate);
         modal.querySelector('#brdDueNote').textContent = resolved.usedVetCheck ? `Adjusted from vet call — ${Math.abs(resolved.diffDays)} days off from the breed-date estimate.` : '';
       }
@@ -544,8 +546,6 @@
         modal.querySelector('#brdOpenDateField').classList.toggle('hidden', !isOpen);
       }
       modal.querySelector('#brdDate').addEventListener('input', refreshDueDateDisplay);
-      modal.querySelector('#brdVet').addEventListener('input', refreshDueDateDisplay);
-      modal.querySelector('#brdVetDate').addEventListener('input', refreshDueDateDisplay);
       modal.querySelector('#brdMethod').addEventListener('change', refreshDueDateDisplay);
       modal.querySelector('#brdIsOpen').addEventListener('change', refreshOpenToggle);
       refreshOpenToggle();
@@ -557,13 +557,12 @@
         const method = modal.querySelector('#brdMethod').value;
         const sire = modal.querySelector('#brdSire').value.trim();
         const isOpen = modal.querySelector('#brdIsOpen').checked;
-        const vet = modal.querySelector('#brdVet').value.trim();
-        const vetDate = modal.querySelector('#brdVetDate').value;
         const openDate = modal.querySelector('#brdOpenDate').value;
         const notes = modal.querySelector('#brdNotes').value.trim();
         if(!dateVal){ showToast('Date is required'); return; }
         if(isOpen && !openDate){ showToast('Date found open is required'); return; }
-        if(!isOpen && vetDate && vetDate < dateVal){ showToast('Vet call date can\'t be before the breeding date'); return; }
+        const check = vetDue(dateVal, method);
+        if(!isOpen && check.stale && !confirm('The breeding date is after the saved vet check (' + fmtDate(initialVetDate) + '). Save and erase that vet check?')) return;
         const btn = modal.querySelector('#confirmBrd');
         btn.disabled = true;
         await addBullIfNew(bredTo, brdPicker.getCategory());
@@ -581,19 +580,18 @@
             open_date: openDate
           };
         } else {
-          const resolved = resolveExpectedDueDate(dateVal, vet, method, vetDate);
           body = {
             breed_date: dateVal,
             bred_to: bredTo||null,
-            pregnancy_method: methodAfterVetCheck(method, dateVal, vet, vetDate)||null,
+            pregnancy_method: check.method||null,
             natural_sire: sire||null,
-            vet_calls: vet||null,
-            vet_call_date: vetDate || (vet ? todayLocal() : null),
             notes: notes||null,
-            expected_due_date: resolved.dueDate,
-            pregnancy_status: vet ? 'Bred' : null,
+            expected_due_date: check.resolved.dueDate,
+            pregnancy_status: check.vet ? 'Bred' : null,
             open_date: null
           };
+          // An edit leaves the saved vet check alone. It is only written for a new entry (blank) or when erasing an out-of-date one.
+          if(!isEdit || check.stale){ body.vet_calls = null; body.vet_call_date = null; }
         }
         try{
           if(isEdit){
