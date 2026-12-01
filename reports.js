@@ -949,6 +949,7 @@
       if(kind === 'fieldCount'){ Lite.show('fieldcount'); return; }
       if(kind === 'tally'){ Lite.show('tally'); return; }
       var fn = OPENERS[kind]; if(!fn) return;
+      if(Lite.addStyles) Lite.addStyles();
       Lite.useSaved(NEED.filter(function(n){ return !Lite.liveAt[n]; }));
       fn();
       var stale = NEED.filter(function(n){ return !Lite.liveAt[n] || Date.now() - Lite.liveAt[n] > 60000; });
