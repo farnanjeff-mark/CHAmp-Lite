@@ -647,6 +647,101 @@
       });
     }
     function editBreedingModal(record){ breedingModal(record); }
+    // ---- Vet Preg Check from a cow's profile (CHAmp's pop-up and save, copied) ----
+    function vetLatestBreeding(num){
+      return D.breeding_records.filter(function(b){ return b.cow_number === num; }).sort(function(a,b){ return b.breed_date.localeCompare(a.breed_date); })[0];
+    }
+    function vetPregProfileModal(num){
+      const label = 'display:flex;align-items:center;gap:8px;font-family:Arial,sans-serif;font-size:14px;color:#0C5A8E;font-weight:700;cursor:pointer;';
+      const chk = function(m){ return '<label style="'+label+'"><input type="checkbox" class="rc-check vpm-check" data-method="'+m+'" style="--rc-color:#0274BA;"/>'+(m==='BB'?'BB (Bull Bred)':m)+'</label>'; };
+      const modal = openModal(`
+        <div class="modal-title">Vet Preg Check</div>
+        <div class="field">
+          <label>Days Along</label>
+          <input type="number" id="vpmDays" min="0" placeholder="e.g. 60" inputmode="numeric"/>
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label>Method (optional)</label>
+          <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center;">${chk('AI')}${chk('ET')}${chk('BB')}</div>
+          <div style="font-family:Arial,sans-serif;font-size:11px;color:#8a8163;margin-top:4px;">If AI or ET, Days Along fills in from the recorded breed date.</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="vpmCancel">Cancel</button>
+          <button class="btn btn-outline" id="vpmOpen" style="border-color:#3F1D4D;color:#3F1D4D;">Mark Open</button>
+          <button class="btn btn-barn" id="vpmSave">Save</button>
+        </div>
+      `);
+      const days = modal.querySelector('#vpmDays');
+      let method = '';
+      modal.querySelectorAll('.vpm-check').forEach(function(cb){ cb.addEventListener('change', function(){
+        method = cb.checked ? cb.dataset.method : '';
+        modal.querySelectorAll('.vpm-check').forEach(function(o){ o.checked = (o.dataset.method === method); });
+        if(method === 'AI' || method === 'ET'){
+          const latest = vetLatestBreeding(num);
+          if(latest){
+            const daysAlong = Math.round((new Date(todayLocal()+'T00:00:00') - new Date(latest.breed_date+'T00:00:00')) / 86400000);
+            if(daysAlong >= 0) days.value = daysAlong;
+          }
+        }
+      }); });
+      modal.querySelector('#vpmCancel').addEventListener('click', closeModal);
+      modal.querySelector('#vpmSave').addEventListener('click', function(){ vetPregSave(num, days.value.trim(), method); });
+      modal.querySelector('#vpmOpen').addEventListener('click', function(){ vetPregMarkOpen(num); });
+      days.addEventListener('keydown', function(e){ if(e.key === 'Enter') vetPregSave(num, days.value.trim(), method); });
+      setTimeout(function(){ days.focus(); }, 50);
+    }
+    async function vetPregSend(num, latest, body, doneMsg, btn){
+      btn.disabled = true;
+      try{
+        const updated = await api('/breeding_records?id=eq.' + encodeURIComponent(latest.id), {
+          method:'PATCH',
+          headers: Object.assign({}, HEADERS, {'Prefer':'return=representation'}),
+          body: JSON.stringify(body)
+        });
+        const idx = D.breeding_records.findIndex(function(b){ return b.id === latest.id; });
+        if(idx !== -1) D.breeding_records[idx] = updated[0];
+        saveOfflineCache();
+        showToast(doneMsg);
+        closeModal();
+      }catch(e){
+        if(e && e.isNetworkFailure){
+          const idx = D.breeding_records.findIndex(function(b){ return b.id === latest.id; });
+          if(idx !== -1) D.breeding_records[idx] = Object.assign({}, D.breeding_records[idx], body, { _pendingSync:true });
+          queuePendingWrite({
+            localId: makeLocalId('pw'),
+            kind: 'update', table: 'breeding_records', recordId: latest.id,
+            method: 'PATCH', path: '/breeding_records?id=eq.' + encodeURIComponent(latest.id),
+            body
+          });
+          saveOfflineCache();
+          showToast('#' + num + ' saved on this phone — will sync when you have signal');
+          closeModal();
+        } else {
+          showToast('Could not save — try again');
+        }
+      }
+      btn.disabled = false;
+    }
+    async function vetPregMarkOpen(num){
+      const latest = vetLatestBreeding(num);
+      if(!latest){ showToast('No breeding record for #' + num); return; }
+      const body = { pregnancy_status: 'Open', vet_calls: null, expected_due_date: null, open_date: todayLocal(), vet_call_date: todayLocal() };
+      await vetPregSend(num, latest, body, '#' + num + ' marked open', document.getElementById('vpmOpen'));
+    }
+    async function vetPregSave(num, daysAlongVal, methodVal){
+      if(daysAlongVal === ''){ showToast('Enter days along'); return; }
+      const latest = vetLatestBreeding(num);
+      if(!latest){ showToast('No breeding record for #' + num); return; }
+      // AI/ET breed dates are exact -- always trust the recorded breed date, skip the vet-days-along override.
+      const trustBreedDate = methodVal === 'AI' || methodVal === 'ET';
+      const resolved = trustBreedDate
+        ? { dueDate: computeDueDate(latest.breed_date, methodVal), usedVetCheck: false, diffDays: 0 }
+        : resolveExpectedDueDate(latest.breed_date, daysAlongVal, methodVal);
+      const body = { vet_calls: daysAlongVal, expected_due_date: resolved.dueDate, pregnancy_status: 'Bred', vet_call_date: todayLocal() };
+      const finalMethod = methodAfterVetCheck(methodVal, latest.breed_date, String(daysAlongVal));
+      if(finalMethod) body.pregnancy_method = finalMethod;
+      await vetPregSend(num, latest, body, '#' + num + ' updated', document.getElementById('vpmSave'));
+    }
     async function deleteBreedingRecord(id){
       if(String(id).startsWith('pending-breeding-')){
         const pw = getPendingWrites().find(w=>w.tempId===id);
@@ -2185,6 +2280,7 @@
   };
   var LISTS = { calving: 'calvings', breeding: 'breeding_records', meds: 'treatments', weights: 'weights', notes: 'general_notes' };
   Lite.records = Lite.records || {};
+  Lite.records.vetPreg = function(num){ vetPregProfileModal(num); };
   Lite.records.editBanner = function(key, num){ currentBannerCow = num; var open = { lot: editLotModal, owner: editOwnerModal, group: editGroupModal, season: editHerdSeasonModal, status: editStatusModal, reg: editRegModal }[key]; if(open) open(); };
   Lite.records.openCalf = function(id){ var rec = D.calvings.filter(function(c){ return String(c.id) === String(id); })[0]; if(rec) calfRecordModal(rec); };
   Lite.records.kinds = Lite.records.kinds || {};
