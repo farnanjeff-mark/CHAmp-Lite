@@ -453,6 +453,7 @@
     <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Data</div>
     <button class="btn btn-nav-tool btn-full" id="exportEverythingBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">📦</span>&nbsp;&nbsp;Export</button>
     <button class="btn btn-nav-tool btn-full" id="importDataBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">📥</span>&nbsp;&nbsp;Import</button>
+    <button class="btn btn-nav-tool btn-full" id="settingsBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">⚙️</span>&nbsp;&nbsp;Settings</button>
     <button class="btn btn-nav-tool btn-full" id="updateEpdBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🧬</span>&nbsp;&nbsp;Update EPDs</button>
 
     <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Herd Tools</div>
@@ -475,7 +476,8 @@
     <button class="btn btn-outline btn-full" id="recentlyDeletedBtn" style="text-align:left;display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:14px;margin-bottom:12px;"><span style="font-size:18px;">🗑️</span>Recently Deleted</button>
 
     <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Help</div>
-    <button class="btn btn-outline btn-full" id="textListEntryBtn" style="padding:11px 14px;font-size:14px;"><span style="font-size:18px;">✉️</span>&nbsp;&nbsp;Text a List</button>
+    <button class="btn btn-outline btn-full" id="textListEntryBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">✉️</span>&nbsp;&nbsp;Text a List</button>
+    <button class="btn btn-outline btn-full" id="appInfoBtn" style="padding:11px 14px;font-size:14px;"><span style="font-size:18px;">📄</span>&nbsp;&nbsp;App Info / Handoff Guide</button>
   </div>
 `;
   // parts that open a pop-up are fetched when tapped
@@ -493,11 +495,12 @@
     var on = function(id, run){ el(id).addEventListener('click', run); };
     [['vetPregCheckBtn','vetPreg'],['quickCalfWeightBtn','qcWeight'],['quickCowWeightBtn','qcowWeight'],['importDataBtn','importData'],
      ['manageBullsBtn','manageBulls'],['manageMedsBtn','manageMeds'],['manageLocationsBtn','manageLocations'],['manageOwnersBtn','manageOwners'],
-     ['manageGroupsBtn','manageGroups'],['manageReasonsBtn','manageReasons'],['recentlyDeletedBtn','recentlyDeleted']
+     ['manageGroupsBtn','manageGroups'],['appInfoBtn','appInfo'],['manageReasonsBtn','manageReasons'],['recentlyDeletedBtn','recentlyDeleted']
     ].forEach(function(p){ on(p[0], function(){ Lite.show(p[1]); }); });
     on('exportEverythingBtn', function(){ withPart('tools', 'Export', function(t){ t.exportAll(); }); });
     on('updateEpdBtn', function(){ withPart('tools', 'Update EPDs', function(t){ t.epd(); }); });
     on('textListEntryBtn', function(){ withPart('tools', 'Text a List', function(t){ t.textList(); }); });
+    on('settingsBtn', function(){ withPart('settings', 'Settings', function(t){ t.open(); }); });
     on('manageBuyersBtn', function(){ withPart('lists', 'Buyers', function(l){ l.buyers(); }); });
   });
   Lite.register('vetPreg', function(root){

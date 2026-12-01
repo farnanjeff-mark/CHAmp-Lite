@@ -122,17 +122,88 @@
   var lblStyle = 'font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;text-align:center;line-height:1.1;';
   var keyStyle = 'background:#fff;color:#0C5A8E;border:2px solid #2E88C4;border-radius:10px;font-family:Arial,sans-serif;font-size:28px;font-weight:400;padding:12px 0;cursor:pointer;';
 
-  function countTile(key, label){
-    return '<div class="lite-tile" data-tile="' + key + '" role="button" style="' + tileBox + '">' +
+  function countTile(key, label, more){
+    return '<div class="lite-tile" data-tile="' + key + '" role="button" style="' + tileBox + (more || '') + '">' +
       '<span id="n-' + key + '" style="' + numStyle + '">&ndash;</span>' +
       '<span id="l-' + key + '" style="' + lblStyle + '">' + label + '</span></div>';
   }
-  function iconTile(key, icon, label){
-    return '<div class="lite-tile" data-tile="' + key + '" role="button" style="' + tileBox + '">' +
+  function iconTile(key, icon, label, more){
+    return '<div class="lite-tile" data-tile="' + key + '" role="button" style="' + tileBox + (more || '') + '">' +
       '<span style="font-size:24px;line-height:1;">' + icon + '</span>' +
       '<span style="' + lblStyle + 'white-space:nowrap;">' + label + '</span></div>';
   }
   var ROW = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;';
+
+  // The movable tiles, in their first-time order. The arrangement is saved in the shared settings table
+  // under Lite's own name (CHAmp's own layout row is never touched).
+  var TILE_DEFS = [
+    ['calved', 'Calved', function(m){ return countTile('calved', 'Calved', m); }],
+    ['dueSoon', 'Due Soon', function(m){ return countTile('dueSoon', 'Due Soon', m); }],
+    ['calvedSince', 'Calved Since', function(m){ return countTile('calvedSince', 'Calved Since', m); }],
+    ['inHeat', 'In Heat', function(m){ return countTile('inHeat', 'In Heat', m); }],
+    ['open', 'Open', function(m){ return countTile('open', 'Open', m); }],
+    ['fieldCount', 'Field Cnt', function(m){ return iconTile('fieldCount', '&#9989;', 'Field Cnt', m); }],
+    ['flagged', 'Flagged', function(m){ return countTile('flagged', 'Flagged', m); }],
+    ['farmOps', 'Farm Ops', function(m){ return iconTile('farmOps', '&#128668;', 'Farm Ops', m); }],
+    ['bulk', 'Bulk', function(m){ return iconTile('bulk', '&#128295;', 'Bulk', m); }],
+    ['utilities', 'Utilities', function(m){ return iconTile('utilities', '&#128736;&#65039;', 'Utilities', m); }]
+  ];
+  var LAYOUT_KEY = 'champlite_home_layout';
+  // { order: [keys], more: [keys] } from the saved settings; anything missing or unknown is fixed up.
+  // "more" tiles live on the second page. Utilities can go to More too; the More arrow always shows when anything is there.
+  function layout(){
+    var raw = null;
+    (Lite.data.app_settings || []).forEach(function(r){ if(r.key === LAYOUT_KEY) raw = r.value; });
+    var saved = {};
+    try{ saved = JSON.parse(raw || '{}') || {}; }catch(e){ saved = {}; }
+    if(!saved || typeof saved !== 'object') saved = {};
+    var known = TILE_DEFS.map(function(d){ return d[0]; });
+    var order = (Array.isArray(saved.order) ? saved.order : []).filter(function(k, i, a){ return known.indexOf(k) !== -1 && a.indexOf(k) === i; });
+    known.forEach(function(k){ if(order.indexOf(k) === -1) order.push(k); });
+    var more = (Array.isArray(saved.more) ? saved.more : []).filter(function(k){ return known.indexOf(k) !== -1; });
+    return { order: order, more: more };
+  }
+  Lite.homeTiles = { defs: TILE_DEFS.map(function(d){ return [d[0], d[1]]; }), layout: layout, key: LAYOUT_KEY };
+  // Main: rows of four (a last row of two or one is stretched across). More: big tiles, two per row (a lone last tile keeps full-row width).
+  var renderedLayout = '';
+  function tilesHtml(page){
+    var lay = layout(); renderedLayout = JSON.stringify(lay) + (page || 'main');
+    var isMore = page === 'more';
+    var show = lay.order.filter(function(k){ return (lay.more.indexOf(k) !== -1) === isMore; });
+    var build = {}; TILE_DEFS.forEach(function(d){ build[d[0]] = d[2]; });
+    var per = isMore ? 2 : 4, out = '';
+    for(var i = 0; i < show.length; i += per){
+      var row = show.slice(i, i + per);
+      var span = isMore ? (row.length === 1 ? 2 : 1) : (row.length === 2 ? 2 : (row.length === 1 ? 4 : 1));
+      var m = span > 1 ? 'grid-column:span ' + span + ';' : '';
+      var last = i + per >= show.length;
+      out += '<div style="' + (isMore ? 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;' : ROW) + (last ? '' : 'margin-bottom:6px;') + '">' + row.map(function(k){ return build[k](m); }).join('') + '</div>';
+    }
+    return out;
+  }
+  // The More / Back arrows live inside the white "Farnan Cattle Company" box, like CHAmp on a phone (right end = More, left end = back to Main).
+  function tabSvg(dir){
+    return '<svg viewBox="0 0 22 44" width="30" height="44" aria-hidden="true"><path d="' + (dir === 'r' ? 'M2 3 L19 22 L2 41 Z' : 'M20 3 L3 22 L20 41 Z') +
+      '" fill="#0C5A8E" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  }
+  var nav = { more: null, back: null };
+  function hdrArrow(id, dir, label){
+    var el = document.getElementById(id); if(el) return el;
+    var box = document.querySelector('#liteHeader > div'); if(!box) return null;
+    box.style.position = 'relative';
+    el = document.createElement('div');
+    el.id = id; el.setAttribute('role', 'button'); el.setAttribute('aria-label', label);
+    el.style.cssText = 'position:absolute;top:0;bottom:0;' + (dir === 'r' ? 'right:0;justify-content:flex-end;padding-right:8px;' : 'left:0;justify-content:flex-start;padding-left:8px;') +
+      'width:64px;display:none;align-items:center;cursor:pointer;touch-action:manipulation;';
+    el.innerHTML = tabSvg(dir);
+    el.addEventListener('click', function(){ var f = dir === 'r' ? nav.more : nav.back; if(f) f(); });
+    box.appendChild(el);
+    return el;
+  }
+  function hideHdrArrows(){ ['liteToMore', 'liteToMain'].forEach(function(i){ var e = document.getElementById(i); if(e) e.style.display = 'none'; }); nav.more = nav.back = null; }
+  var showOrig = Lite.show;
+  Lite.show = function(name){ if(name !== 'home') hideHdrArrows(); return showOrig.apply(this, arguments); };
+
 
   function homeHtml(){
     var digits = '';
@@ -140,12 +211,13 @@
       digits += '<button type="button" class="lite-digit" data-digit="' + d + '" style="' + keyStyle + '">' + d + '</button>';
     });
     return '' +
-    '<div id="liteHome" style="font-family:Arial,sans-serif;">' +
-      '<div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px;">' +
+    '<div id="liteHome" style="font-family:Arial,sans-serif;position:relative;">' +
+      '<style>#liteTiles.more .lite-tile{min-height:104px;gap:6px;}#liteTiles.more .lite-tile span:first-child{font-size:42px !important;line-height:1;}#liteTiles.more .lite-tile span:last-child{font-size:16px !important;}</style>' +
+      '<div id="liteTopRow" style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px;">' +
         '<div id="liteProfile" role="button" style="' + tileBox + 'min-height:62px;font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">Profile</div>' +
         iconTile('tally', '&#128290;', 'Tally') + countTile('todo', 'To Do') + countTile('activity', 'Activity') +
       '</div>' +
-      '<div style="max-width:280px;margin:0 auto 14px;padding:16px 16px 8px;background:' + BLUE + ';border:2px solid #fff;border-radius:20px;">' +
+      '<div id="litePad" style="position:relative;max-width:280px;margin:0 auto 14px;padding:16px 16px 8px;background:' + BLUE + ';border:2px solid #fff;border-radius:20px;">' +
         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px;">' +
           '<div id="liteDisplay" style="grid-column:span 2;background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:0 4px;min-height:52px;box-sizing:border-box;font-size:30px;font-weight:700;color:#0C5A8E;text-align:center;display:flex;align-items:center;justify-content:center;">&nbsp;</div>' +
           '<button type="button" id="liteBack" style="' + keyStyle + 'font-size:28px;">&#9003;</button>' +
@@ -156,15 +228,7 @@
           '<button type="button" id="liteGo" style="background:#3C9142;color:#fff;border:2px solid #fff;border-radius:10px;font-family:Arial,sans-serif;font-size:26px;padding:12px 0;cursor:pointer;">Go</button>' +
         '</div>' +
       '</div>' +
-      '<div style="' + ROW + 'margin-bottom:6px;">' +
-        countTile('calved', 'Calved') + countTile('dueSoon', 'Due Soon') + countTile('calvedSince', 'Calved Since') + countTile('inHeat', 'In Heat') +
-      '</div>' +
-      '<div style="' + ROW + 'margin-bottom:6px;">' +
-        countTile('open', 'Open') + iconTile('fieldCount', '&#9989;', 'Field Cnt') + countTile('flagged', 'Flagged') + iconTile('farmOps', '&#128668;', 'Farm Ops') +
-      '</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">' +
-        iconTile('bulk', '&#128295;', 'Bulk') + iconTile('utilities', '&#128736;&#65039;', 'Utilities') +
-      '</div>' +
+      '<div id="liteTiles">' + tilesHtml('main') + '</div>' +
       '<div id="liteStatus" style="margin-top:14px;text-align:center;font-size:12px;color:#0C5A8E;min-height:16px;"></div>' +
     '</div>';
   }
@@ -225,7 +289,7 @@
     function absorb(res){
       (res.live || []).forEach(function(t){ have[t] = true; live[t] = true; });
       (res.saved || []).forEach(function(t){ have[t] = true; });
-      updateCounts(); updateStatus();
+      redrawTiles(); updateCounts(); updateStatus();
     }
 
     // Number pad
@@ -267,7 +331,26 @@
 
     // Instant: saved copy first. Then fresh cows, then the rest, so the pad is useful right away.
     Lite.useSaved(HOME_ALL).forEach(function(t){ have[t] = true; });
-    updateCounts(); updateStatus();
+    var page = 'main', drawn = renderedLayout;
+    function setPage(p){
+      page = p; var isMore = p === 'more', lay = layout();
+      var T = document.getElementById('liteTiles'); T.className = isMore ? 'more' : '';
+      T.innerHTML = tilesHtml(p); drawn = renderedLayout;
+      document.getElementById('liteTopRow').style.display = isMore ? 'none' : 'grid';
+      document.getElementById('litePad').style.display = isMore ? 'none' : 'block';
+      var rm = hdrArrow('liteToMore', 'r', 'More'), lb = hdrArrow('liteToMain', 'l', 'Back to Main');
+      if(rm) rm.style.display = (!isMore && lay.more.length) ? 'flex' : 'none';
+      if(lb) lb.style.display = isMore ? 'flex' : 'none';
+      window.scrollTo(0, 0); updateCounts();
+    }
+    function redrawTiles(){
+      if(!alive()) return;
+      if(JSON.stringify(layout()) + page === drawn) return;
+      setPage(page === 'more' && !layout().more.length ? 'main' : page);
+    }
+    nav.more = function(){ setPage('more'); };
+    nav.back = function(){ setPage('main'); };
+    setPage('main'); updateStatus();
     Lite.load(HOME_FIRST).then(function(r){
       absorb(r);
       return Lite.load(HOME_REST);
