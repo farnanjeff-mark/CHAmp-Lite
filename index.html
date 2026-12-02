@@ -32,7 +32,7 @@ document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.le
      downloads only that part. Everything else comes from the phone's saved copy. -->
 <!-- Extras: NOT loaded at startup. They load when first opened (and are quietly saved for no-signal use). -->
 <script>window.LITE_EXTRAS = {
-  farm: { file: 'farm.js?v=4', screens: ['farmOps', 'farmNotes'], data: ['farm_notes'] },
+  farm: { file: 'farm.js?v=5', screens: ['farmOps', 'farmNotes'], data: ['farm_notes'] },
   todo: { file: 'todo.js?v=1', screens: [] },
   field: { file: 'field.js?v=4', screens: ['utilities', 'vetPreg', 'qcWeight', 'qcowWeight'], data: ['calf_weights'] },
   bulk: { file: 'bulk.js?v=2', screens: [], data: ['locations', 'owners', 'cow_groups', 'medicines', 'med_reasons', 'bulls'] },
@@ -40,13 +40,14 @@ document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.le
   askclaude: { file: 'askclaude.js?v=1', screens: [] },
   tools: { file: 'tools.js?v=2', screens: ['importData'] },
   settings: { file: 'settings.js?v=1', screens: ['appInfo'] },
+  sales: { file: 'sales.js?v=1', screens: ['saleSheets'], data: ['sale_sheets'] },
   haying: { file: 'haying.js?v=1', screens: ['haying', 'manageHayingFields', 'loanCalc'], data: ['haying_log', 'haying_fields', 'haying_customers', 'haying_bills', 'haying_bill_settings', 'payments'] },
   equipment: { file: 'equipment.js?v=2', screens: ['equipment'], data: ['equipment', 'equipment_maintenance'] }
 };</script>
-<script src="core.js?v=9"></script>
+<script src="core.js?v=10"></script>
 <script src="app.js?v=5"></script>
 <script src="home.js?v=17"></script>
-<script src="cows.js?v=14"></script>
+<script src="cows.js?v=16"></script>
 <script src="records.js?v=11"></script>
 <script src="reports.js?v=6"></script>
 <script>Lite.show('home');</script>

@@ -55,10 +55,11 @@
     haying_customers:'/haying_customers?select=*&order=name.asc',
     haying_bills:    '/haying_bills?select=*&order=created_at.desc',
     haying_bill_settings: '/haying_bill_settings?select=*&limit=1',
-    payments:        '/payments?select=*'
+    payments:        '/payments?select=*',
+    sale_sheets:     '/sale_sheets?select=*&order=sale_date.desc,created_at.desc'   // only by the Sale Sheets extra
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 9, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 10, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }

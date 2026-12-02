@@ -29,6 +29,7 @@
       '<button class="btn btn-nav-tool btn-full" id="homeHayingBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🌾</span>&nbsp;&nbsp;Haying</button>' +
       '<button class="btn btn-nav-tool btn-full" id="homeBillCustomerBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🧾</span>&nbsp;&nbsp;Bill Customer</button>' +
       '<button class="btn btn-nav-tool btn-full" id="homeBillHistoryBtn" style="padding:12px 14px;font-size:15px;margin-bottom:12px;"><span style="font-size:20px;">📜</span>&nbsp;&nbsp;Bill History</button>' +
+      '<button class="btn btn-nav-tool btn-full" id="homeSaleSheetsBtn" style="padding:12px 14px;font-size:15px;margin-bottom:12px;"><span style="font-size:20px;">📋</span>&nbsp;&nbsp;Sale Sheets</button>' +
       '<div class="section-label">Other Tools</div>' +
       '<button class="btn btn-outline btn-full" id="homeEquipmentBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">🔧</span>&nbsp;&nbsp;Equipment Maintenance</button>' +
       '<button class="btn btn-outline btn-full" id="homeFarmNotesBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">📝</span>&nbsp;&nbsp;Farm Notes</button>' +
@@ -39,6 +40,7 @@
     document.getElementById('homeEquipmentBtn').addEventListener('click', function(){ Lite.show('equipment'); });
     document.getElementById('homeFarmNotesBtn').addEventListener('click', function(){ Lite.show('farmNotes'); });
     document.getElementById('homeHayingBtn').addEventListener('click', function(){ Lite.show('haying'); });
+    document.getElementById('homeSaleSheetsBtn').addEventListener('click', function(){ Lite.show('saleSheets'); });
     document.getElementById('homeLoanCalcBtn').addEventListener('click', function(){ Lite.show('loanCalc'); });
     function hayingPart(id, label, fn){
       document.getElementById(id).addEventListener('click', function(){
