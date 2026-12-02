@@ -471,6 +471,7 @@
       <button class="btn" id="manageBuyersBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">🤝</span>Buyers</button>
       <button class="btn" id="manageGroupsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">🐮</span>Groups</button>
       <button class="btn" id="manageReasonsBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">📋</span>Reasons</button>
+      <button class="btn" id="manageCustomAIBtn" style="background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:8px;text-align:left;padding:10px 10px;font-size:12px;"><span style="font-size:20px;">🧪</span>Custom AI</button>
     </div>
 
     <div class="section-label" style="font-size:22px;letter-spacing:.02em;">Records</div>
@@ -496,7 +497,7 @@
     var on = function(id, run){ el(id).addEventListener('click', run); };
     [['vetPregCheckBtn','vetPreg'],['quickCalfWeightBtn','qcWeight'],['quickCowWeightBtn','qcowWeight'],['importDataBtn','importData'],
      ['manageBullsBtn','manageBulls'],['manageMedsBtn','manageMeds'],['manageLocationsBtn','manageLocations'],['manageOwnersBtn','manageOwners'],
-     ['manageGroupsBtn','manageGroups'],['manageHayingFieldsBtn','manageHayingFields'],['appInfoBtn','appInfo'],['manageReasonsBtn','manageReasons'],['recentlyDeletedBtn','recentlyDeleted']
+     ['manageGroupsBtn','manageGroups'],['manageHayingFieldsBtn','manageHayingFields'],['manageCustomAIBtn','manageCustomAI'],['appInfoBtn','appInfo'],['manageReasonsBtn','manageReasons'],['recentlyDeletedBtn','recentlyDeleted']
     ].forEach(function(p){ on(p[0], function(){ Lite.show(p[1]); }); });
     on('exportEverythingBtn', function(){ withPart('tools', 'Export', function(t){ t.exportAll(); }); });
     on('updateEpdBtn', function(){ withPart('tools', 'Update EPDs', function(t){ t.epd(); }); });

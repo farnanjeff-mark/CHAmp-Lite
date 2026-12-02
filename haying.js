@@ -90,7 +90,7 @@
 #app #hayingView .modal-title, #app #manageHayingFieldsView .modal-title{font-size:22px;font-weight:700;margin:0 0 16px;font-family:Arial,sans-serif;color:#2B2620;}
 #app #manageHayingFieldsView .cow-card{display:flex;justify-content:space-between;align-items:center;padding:14px;margin-bottom:10px;background:#F7F2E6;border:2px solid #2E88C4;border-left:8px solid #455B3D;border-radius:2px;}
 #app #manageHayingFieldsView .cow-num{font-size:22px;font-weight:700;font-family:Arial,sans-serif;}
-#app #manageHayingFieldsView .banner{font-family:Arial,sans-serif;font-size:13px;line-height:1.4;background:#fbeecb;border:2px solid #D9A21B;color:#6b4e12;border-radius:8px;padding:10px 14px;}
+#app #manageHayingFieldsView .banner{font-family:Arial,sans-serif;font-size:12px;background:#fbeecb;border:2px solid #E3A93C;color:#6b4e12;padding:10px 12px;border-radius:2px;margin-bottom:14px;line-height:1.5;}
 #app #loanCalculatorView{padding-left:4px;padding-right:4px;}
 #app .loan-calc .field label{display:block;font-family:Arial,sans-serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:5px;}`; document.head.appendChild(st); })();
 

@@ -56,10 +56,17 @@
     haying_bills:    '/haying_bills?select=*&order=created_at.desc',
     haying_bill_settings: '/haying_bill_settings?select=*&limit=1',
     payments:        '/payments?select=*',
-    sale_sheets:     '/sale_sheets?select=*&order=sale_date.desc,created_at.desc'   // only by the Sale Sheets extra
+    sale_sheets:     '/sale_sheets?select=*&order=sale_date.desc,created_at.desc',   // only by the Sale Sheets extra
+    custom_ai_straws:    '/custom_ai_straws?select=*&order=name.asc',   // these seven only by the Custom AI extra
+    custom_ai_supplies:  '/custom_ai_supplies?select=*&order=name.asc',
+    custom_ai_settings:  '/custom_ai_settings?select=*&limit=1',
+    custom_ai_customers: '/custom_ai_customers?select=*&order=name.asc',
+    custom_ai_jobs:      '/custom_ai_jobs?select=*&order=job_date.desc',
+    custom_ai_job_straw_entries:  '/custom_ai_job_straw_entries?select=*',
+    custom_ai_job_supply_entries: '/custom_ai_job_supply_entries?select=*'
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 10, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 11, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
