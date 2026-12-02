@@ -103,6 +103,7 @@
   // Open it, rephrase the question if you want different data or columns, tap Update, then Save to replace it (or Save As New).
   var savedFolders = [], savedReports = [], savedLoaded = false, savedManage = false;
   var foldersOpen = new Set();
+  var onSavedChange = null;  // the Ask Claude screen sets this so its starred buttons redraw
   function apiJson(path, method, body, prefer){
     var opts = { method: method };
     if(body !== undefined) opts.body = JSON.stringify(body);
@@ -182,6 +183,7 @@
         foldersOpen.add(folderId);
         closeModal();
         showToast('Report saved');
+        if(onSavedChange) onSavedChange();
         if(done) done(inserted[0]);
       }catch(e){ btn.disabled = false; showToast('Could not save — try again'); }
     });
@@ -192,6 +194,7 @@
       await apiJson('/saved_reports?id=eq.' + encodeURIComponent(row.id), 'PATCH', { settings: settings, report_type: 'claude_answer' }, 'return=minimal');
       row.settings = settings; row.report_type = 'claude_answer';
       showToast('Saved report updated');
+      if(onSavedChange) onSavedChange();
       return true;
     }catch(e){ showToast('Could not save — try again'); return false; }
   }
@@ -314,6 +317,7 @@
       });
       if(hiddenN > 0) html += '<div style="font-family:Arial,sans-serif;font-size:12px;color:#8a8163;margin-top:6px;">' + hiddenN + ' other saved report' + (hiddenN === 1 ? ' is' : 's are') + ' from CHAmp’s Cow Search and ' + (hiddenN === 1 ? 'is' : 'are') + ' not shown here.</div>';
       content.innerHTML = html;
+      if(onSavedChange) onSavedChange();
       var mb = modal.querySelector('#srManage');
       mb.innerHTML = savedManage ? '&#10003; Done' : '&#9998; Manage'; mb.style.background = savedManage ? '#3C9142' : ''; mb.style.color = savedManage ? '#fff' : '';
     }
@@ -349,6 +353,7 @@
       '</div>' +
       '<div style="font-family:Arial,sans-serif;font-size:12px;color:#8a8163;margin-bottom:10px;">Ask any question about your herd. Claude looks up your records and answers in plain words. It can only read; it never changes anything. Needs a signal.</div>' +
       '<div class="modal-actions" style="margin-bottom:10px;"><button class="btn btn-nav-tool btn-full" id="acSavedBtn" style="justify-content:center;">\u2b50 Saved Reports</button></div>' +
+      '<div id="acStarred" class="hidden" style="margin-bottom:12px;"></div>' +
       '<div id="acSavedBanner" class="hidden" style="background:#FFF4D6;border:2px solid #D9A21B;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-family:Arial,sans-serif;font-size:13px;color:#2B2620;"></div>' +
       '<div id="acPassWrap" class="hidden" style="background:#E6F1FB;border-radius:8px;padding:10px 12px;margin-bottom:12px;">' +
         '<label style="' + fieldLbl + '">Passcode (asked once, then remembered on this phone)</label>' +
@@ -501,6 +506,21 @@
       var def = (current.question || '').replace(/\s+/g, ' ').slice(0, 60);
       saveReportModal({ name: def, settings: settingsNow() }, function(row){ savedRow = row; drawSaveButtons(); });
     });
+    var starEl = modal.querySelector('#acStarred');
+    function drawStarred(){
+      var list = savedReports.filter(function(r){ return r.starred && isClaudeRow(r); });
+      if(!list.length){ starEl.classList.add('hidden'); starEl.innerHTML = ''; return; }
+      starEl.innerHTML = '<div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;color:#0C447C;margin-bottom:6px;">\u2605 Starred</div>' +
+        list.map(function(r){ return '<button class="btn btn-nav-tool btn-full" data-star-id="' + r.id + '" style="justify-content:flex-start;text-align:left;margin-bottom:6px;">' + escapeHtml(r.name) + '</button>'; }).join('');
+      starEl.classList.remove('hidden');
+    }
+    starEl.addEventListener('click', function(e){
+      var b = e.target.closest('[data-star-id]'); if(!b) return;
+      var r = savedReports.filter(function(x){ return x.id === b.getAttribute('data-star-id'); })[0]; if(r) openSavedRow(r);
+    });
+    onSavedChange = drawStarred;
+    drawStarred();
+    loadSavedReports().then(function(good){ if(good) drawStarred(); });
     drawSaveButtons();
     setTimeout(function(){ try{ (getPass() ? q : passIn).focus(); }catch(e){} }, 50);
   }
