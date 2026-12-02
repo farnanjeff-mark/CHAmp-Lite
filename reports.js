@@ -44,14 +44,24 @@
   function addReportOutputRow(modal, title, tableContainerSel){
     var row = document.createElement('div');
     row.className = 'modal-actions';
-    row.innerHTML = '<button class="btn btn-outline btn-full" data-report-out="print">🖨️ Print</button>';
+    row.innerHTML = '<button class="btn btn-outline" data-report-out="print">🖨️ Print</button><button class="btn btn-outline" data-report-out="text">✉️ Text</button>';
     var closeRow = modal.querySelector('.modal-actions');
     closeRow.parentNode.insertBefore(row, closeRow);
-    row.querySelector('[data-report-out]').addEventListener('click', function(){
-      var data = reportDataFromTable(modal.querySelector(tableContainerSel));
-      if(!data){ showToast('Nothing in this report yet'); return; }
-      printReportData(typeof title === 'function' ? title() : title, data);
+    row.querySelectorAll('[data-report-out]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var data = reportDataFromTable(modal.querySelector(tableContainerSel));
+        if(!data){ showToast('Nothing in this report yet'); return; }
+        var t = typeof title === 'function' ? title() : title;
+        if(btn.dataset.reportOut === 'print') printReportData(t, data); else textReportData(t, data);
+      });
     });
+  }
+  // Text on a report: the "Text a List" pop-up (its code comes down only now) with one line per row, like CHAmp
+  function textReportData(title, data){
+    var entries = data.rows.map(function(r, i){ return { id: i, line: (data.lines && data.lines[i]) || r.filter(Boolean).join(' \u2014 ') }; });
+    if(!Lite.tools) showToast('Opening Text\u2026');
+    Lite.loadExtra('tools').then(function(){ Lite.tools.sendText(title, entries); })
+      .catch(function(){ showToast('Text could not be loaded. Check your signal and try again.'); });
   }
 
   // ---- state the copied Field Count / Herd Tally code uses ----
@@ -1025,7 +1035,7 @@
     var st = document.createElement('style'); st.id = 'lite-tools-css'; st.textContent = TOOLS_CSS; document.head.appendChild(st);
   }
   var FC_HTML = "    <button class=\"btn btn-outline btn-full\" id=\"fieldCountHomeBtn\" style=\"margin-bottom:16px;\">🏠 Home</button>\n    <div class=\"modal-title\" style=\"margin-bottom:14px;\">Field Count</div>\n    <div style=\"font-family:Arial,sans-serif;font-size:12px;color:#8a8163;margin-bottom:12px;\">A live, on-screen tally for counting cows by location/group — nothing here is saved to your cow records.</div>\n    <div style=\"display:flex;gap:8px;margin-bottom:12px;\">\n      <select id=\"fieldCountLocationFilter\" style=\"flex:1;\"></select>\n      <select id=\"fieldCountGroupFilter\" style=\"flex:1;\"></select>\n    </div>\n    <div style=\"display:flex;gap:8px;margin-bottom:10px;\">\n      <label style=\"flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#0274BA;border:2px solid #0274BA;border-radius:10px;padding:10px 12px;cursor:pointer;box-shadow:0 2px 5px rgba(43,38,32,.16);\">\n        <input type=\"checkbox\" id=\"fieldCountCalvesOnly\" style=\"width:18px;height:18px;accent-color:#fff;\"/>\n        <span style=\"font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;\">Calves only</span>\n      </label>\n      <label style=\"flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#0274BA;border:2px solid #0274BA;border-radius:10px;padding:10px 12px;cursor:pointer;box-shadow:0 2px 5px rgba(43,38,32,.16);\">\n        <input type=\"checkbox\" id=\"fieldCountInHeatOnly\" style=\"width:18px;height:18px;accent-color:#fff;\"/>\n        <span style=\"font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;\">In Heat only</span>\n      </label>\n    </div>\n    <div style=\"display:flex;gap:8px;margin-bottom:10px;\">\n      <button class=\"btn\" id=\"fieldCountHideBtn\" aria-pressed=\"false\" style=\"flex:1;background:#0274BA;color:#fff;border-color:#0274BA;justify-content:center;padding:10px 12px;\">Hide checked: OFF</button>\n    </div>\n    <div style=\"display:flex;gap:8px;align-items:stretch;margin-bottom:14px;\">\n      <button class=\"btn hidden\" id=\"fieldCountAddCowBtn\" style=\"background:#0274BA;color:#fff;border-color:#0274BA;justify-content:center;padding:10px 14px;\">Add cow</button>\n      <div style=\"flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#E6F1FB;border:2px solid #0274BA;border-radius:10px;padding:6px 10px;\">\n        <span id=\"fieldCountTally\" style=\"font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#0C447C;\">0 of 0 checked</span>\n        <button class=\"btn\" id=\"fieldCountClearBtn\" style=\"background:#A32D2D;color:#fff;border:none;font-size:12px;padding:8px 12px;\">Clear all</button>\n      </div>\n    </div>\n    <button class=\"btn btn-outline btn-full hidden\" id=\"fieldCountPrintBtn\" style=\"margin-bottom:14px;\">🖨️ Print</button>\n    <div id=\"fieldCountList\" style=\"display:flex;flex-direction:column;gap:6px;\"></div>\n    <p id=\"noFieldCountCows\" class=\"empty hidden\">No cows match this filter.</p>";
-  var HT_HTML = "    <button class=\"btn btn-outline btn-full\" id=\"herdTallyHomeBtn\" style=\"margin-bottom:16px;\">\ud83c\udfe0 Home</button>\n    <div class=\"modal-title\" style=\"margin-bottom:14px;\">Herd Tally</div>\n    <button class=\"btn\" id=\"headcountByOwnerBtn\" style=\"width:100%;background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;font-size:15px;margin-bottom:8px;\"><span style=\"font-size:20px;\">\ud83d\udcca</span>Headcount</button>\n    <button class=\"btn btn-outline btn-full\" id=\"herdTallyPrintBtn\" style=\"margin-bottom:14px;\">\ud83d\udda8\ufe0f Print</button>\n    <div id=\"herdTallyContent\"></div>\n    <div id=\"herdTallyEmptyState\" class=\"empty hidden\">No locations added yet.<br/>Tap \"+ Add Location\" to get started.</div>\n    <button class=\"btn btn-nav-tool btn-full\" id=\"addHerdTallyLocationBtn\" style=\"margin-top:14px;\">+ Add Location</button>";
+  var HT_HTML = "    <button class=\"btn btn-outline btn-full\" id=\"herdTallyHomeBtn\" style=\"margin-bottom:16px;\">\ud83c\udfe0 Home</button>\n    <div class=\"modal-title\" style=\"margin-bottom:14px;\">Herd Tally</div>\n    <button class=\"btn\" id=\"headcountByOwnerBtn\" style=\"width:100%;background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;font-size:15px;margin-bottom:8px;\"><span style=\"font-size:20px;\">\ud83d\udcca</span>Headcount</button>\n    <div style=\"display:flex;gap:8px;margin-bottom:14px;\"><button class=\"btn btn-outline\" id=\"herdTallyPrintBtn\" style=\"flex:1;\">\ud83d\udda8\ufe0f Print</button><button class=\"btn btn-outline\" id=\"herdTallyTextBtn\" style=\"flex:1;\">\u2709\ufe0f Text</button></div>\n    <div id=\"herdTallyContent\"></div>\n    <div id=\"herdTallyEmptyState\" class=\"empty hidden\">No locations added yet.<br/>Tap \"+ Add Location\" to get started.</div>\n    <button class=\"btn btn-nav-tool btn-full\" id=\"addHerdTallyLocationBtn\" style=\"margin-top:14px;\">+ Add Location</button>";
   // open a screen: show what's saved on the phone right away, refresh from the database behind it
   function openToolScreen(root, id, html, tables, draw){
     toolsStyles();
@@ -1068,13 +1078,22 @@
     document.getElementById('herdTallyHomeBtn').addEventListener('click', function(){ Lite.show('home'); });
     document.getElementById('addHerdTallyLocationBtn').addEventListener('click', addHerdTallyLocationModal);
     document.getElementById('headcountByOwnerBtn').addEventListener('click', headcountByOwnerModal);
-    document.getElementById('herdTallyPrintBtn').addEventListener('click', function(){
+    function tallyData(){
       var sorted = herdTally.slice().sort(function(a,b){ return a.location.localeCompare(b.location); });
-      if(!sorted.length){ showToast('Nothing to print yet'); return; }
+      if(!sorted.length) return null;
       var rows = sorted.map(function(e){ return [e.location, String(e.cows||0), String(e.calves||0), String(e.bulls||0)]; });
       var tot = sorted.reduce(function(a,e){ return {cows:a.cows+(e.cows||0), calves:a.calves+(e.calves||0), bulls:a.bulls+(e.bulls||0)}; }, {cows:0,calves:0,bulls:0});
       rows.push(['Total', String(tot.cows), String(tot.calves), String(tot.bulls)]);
-      printReportData('Herd Tally', { headers:['Location','Cows','Calves','Bulls'], rows: rows });
+      var lines = rows.map(function(r){ return r[0] + ': ' + r[1] + ' cows, ' + r[2] + ' calves, ' + r[3] + ' bulls'; });
+      return { headers:['Location','Cows','Calves','Bulls'], rows: rows, lines: lines };
+    }
+    document.getElementById('herdTallyPrintBtn').addEventListener('click', function(){
+      var d = tallyData(); if(!d){ showToast('Nothing to print yet'); return; }
+      printReportData('Herd Tally', d);
+    });
+    document.getElementById('herdTallyTextBtn').addEventListener('click', function(){
+      var d = tallyData(); if(!d){ showToast('Nothing in this report yet'); return; }
+      textReportData('Herd Tally', d);
     });
   });
   Lite.reports = {
