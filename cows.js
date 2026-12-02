@@ -1273,6 +1273,8 @@
   };
 
   Lite.toggleInHeat = function(num, checked){ return toggleInHeat(num, checked); };
+  Lite.toggleCalved = function(num, checked){ syncData(); return toggleCalved(num, checked); };
+  Lite.toggleNeedsEntry = function(num, checked){ syncData(); return toggleNeedsEntry(num, checked); };
   function addRecord(type, num, calvingId){
     if(type === 'calf'){ if(Lite.records && Lite.records.openCalf) Lite.records.openCalf(calvingId); else showToast('That opens in the next step'); return; }
     var k = Lite.records && Lite.records.kinds && Lite.records.kinds[type];

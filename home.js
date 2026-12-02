@@ -147,7 +147,8 @@
     ['farmOps', 'Farm Ops', function(m){ return iconTile('farmOps', '&#128668;', 'Farm Ops', m); }],
     ['bulk', 'Bulk', function(m){ return iconTile('bulk', '&#128295;', 'Bulk', m); }],
     ['askClaude', 'Ask Claude', function(m){ return iconTile('askClaude', '&#128172;', 'Ask Claude', m); }],
-    ['utilities', 'Utilities', function(m){ return iconTile('utilities', '&#128736;&#65039;', 'Utilities', m); }]
+    ['utilities', 'Utilities', function(m){ return iconTile('utilities', '&#128736;&#65039;', 'Utilities', m); }],
+    ['voice', 'Voice', function(m){ return iconTile('voice', '&#127908;', 'Voice', m); }]
   ];
   var LAYOUT_KEY = 'champlite_home_layout';
   // { order: [keys], more: [keys] } from the saved settings; anything missing or unknown is fixed up.
@@ -293,6 +294,121 @@
       redrawTiles(); updateCounts(); updateStatus();
     }
 
+
+    // ---- Voice (copied from CHAmp): say a cow number, or "mark 4008 calved" ----
+    var VOICE_WORDS = {zero:'0',oh:'0',o:'0',one:'1',won:'1',two:'2',to:'2',too:'2',three:'3',four:'4',for:'4',five:'5',six:'6',seven:'7',eight:'8',ate:'8',nine:'9'};
+    var VOICE_TEENS = {ten:'10',eleven:'11',twelve:'12',thirteen:'13',fourteen:'14',fifteen:'15',sixteen:'16',seventeen:'17',eighteen:'18',nineteen:'19'};
+    var VOICE_TENS = {twenty:'2',thirty:'3',forty:'4',fifty:'5',sixty:'6',seventy:'7',eighty:'8',ninety:'9'};
+    function parseSpokenCowNumber(text){
+      var toks = String(text||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(Boolean);
+      var out = '';
+      for(var i=0;i<toks.length;i++){
+        var t = toks[i];
+        if(/^[0-9]+$/.test(t)) out += t;
+        else if(/^[a-z][0-9]+$/.test(t) || /^[0-9]+[a-z]$/.test(t)) out += t.toUpperCase();
+        else if(VOICE_TEENS[t]) out += VOICE_TEENS[t];
+        else if(VOICE_TENS[t]){
+          var nxt = toks[i+1];
+          if(nxt && VOICE_WORDS[nxt] && VOICE_WORDS[nxt] !== '0' && nxt !== 'o' && nxt !== 'to' && nxt !== 'too' && nxt !== 'for' && nxt !== 'oh'){ out += VOICE_TENS[t] + VOICE_WORDS[nxt]; i++; }
+          else out += VOICE_TENS[t] + '0';
+        }
+        else if(VOICE_WORDS[t]) out += VOICE_WORDS[t];
+        else if(/^[a-z]$/.test(t)) out += t.toUpperCase();
+      }
+      return out.slice(0,6);
+    }
+    var VOICE_MARKS = {
+      calved: { label:'Calved',  get:function(c){ return !!c.calved; },      set:function(n,v){ return Lite.toggleCalved(n,v); } },
+      flag:   { label:'Flagged', get:function(c){ return !!c.needs_entry; }, set:function(n,v){ return Lite.toggleNeedsEntry(n,v); } }
+    };
+    function parseVoiceMarkCommand(text){
+      var t = ' ' + String(text||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ') + ' ';
+      var on = /\s(mark|check|set)\s/.test(t);
+      var off = /\s(unmark|uncheck|unset|remove|clear)\s/.test(t) || /\s(un mark|un check)\s/.test(t);
+      if(!on && !off) return null;
+      var kind = null;
+      if(/\s(calved|calve|calving|calf)\s/.test(t)) kind = 'calved';
+      else if(/\s(flagged|flag)\s/.test(t)) kind = 'flag';
+      else if(/\s(open|opened)\s/.test(t)) return { unsupported:'open' };
+      if(!kind) return null;
+      var cleaned = t.replace(/\s(un ?mark|un ?check|unset|mark|check|set|remove|clear|as|a|the|cow|number|calved|calve|calving|calf|flagged|flag|preg|pregnant|pregbt|bt|sell|sale|sold|tag|tags|tagged|needed|is|it)\s/g,' ').replace(/\s(un ?mark|un ?check|unset|mark|check|set|remove|clear|as|a|the|cow|number|calved|calve|calving|calf|flagged|flag|preg|pregnant|pregbt|bt|sell|sale|sold|tag|tags|tagged|needed|is|it)\s/g,' ');
+      var num = parseSpokenCowNumber(cleaned);
+      if(!num) return null;
+      return { kind: kind, num: num, value: !off };
+    }
+    function voiceMarkConfirm(cmd){
+      if(cmd.unsupported){ Lite.toast('Open can’t be marked by voice — use the Open box on her card'); return; }
+      var cow = (Lite.data.cows || []).filter(function(c){ return String(c.number).toLowerCase() === cmd.num.toLowerCase(); })[0];
+      var m = VOICE_MARKS[cmd.kind];
+      if(!cow){ Lite.toast('No cow found with number ' + cmd.num); return; }
+      if(m.get(cow) === cmd.value){ Lite.toast('#' + cow.number + ' is already ' + (cmd.value ? 'marked' : 'unmarked') + ' ' + m.label); return; }
+      var modal = Lite.openModal(
+        '<div class="modal-title">' + (cmd.value ? 'Mark' : 'Unmark') + ' #' + H(cow.number) + '?</div>' +
+        '<div style="font-family:Arial,sans-serif;font-size:16px;margin-bottom:14px;">' + (cmd.value ? 'Check' : 'Uncheck') + ' <b>' + m.label + '</b> for cow #' + H(cow.number) + '?</div>' +
+        '<div class="modal-actions">' +
+          '<button class="btn btn-outline" id="voiceMarkNo">No</button>' +
+          '<button class="btn" id="voiceMarkYes" style="background:#3C9142;color:#fff;border-color:#3C9142;">Yes</button>' +
+        '</div>');
+      modal.querySelector('#voiceMarkNo').addEventListener('click', Lite.closeModal);
+      modal.querySelector('#voiceMarkYes').addEventListener('click', function(){
+        Lite.closeModal();
+        Promise.resolve(m.set(cow.number, cmd.value)).then(function(){
+          updateCounts(); updateStatus();
+          Lite.toast('#' + cow.number + ' ' + (cmd.value ? 'marked ' : 'unmarked ') + m.label);
+        });
+      });
+    }
+    var voiceRec = null;
+    var VOICE_TILE_HTML = null;
+    function voiceSearch(){
+      var btn = home.querySelector('[data-tile="voice"]');
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){ Lite.toast('Voice is not available here — use the keypad'); return; }
+      if(voiceRec){ try{ voiceRec.stop(); }catch(e){} return; }
+      var rec = new SR();
+      voiceRec = rec;
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 3;
+      if(btn && VOICE_TILE_HTML === null) VOICE_TILE_HTML = btn.innerHTML;
+      var savedBg = btn ? btn.style.background : '';
+      function reset(){
+        voiceRec = null;
+        var b = home.querySelector('[data-tile="voice"]');
+        if(b && VOICE_TILE_HTML !== null){ b.innerHTML = VOICE_TILE_HTML; b.style.background = savedBg; }
+      }
+      if(btn){
+        btn.querySelectorAll('span')[1].textContent = 'Listening';
+        btn.style.background = '#3F1D4D';
+      }
+      var heard = false;
+      rec.onresult = function(ev){
+        heard = true;
+        var res = ev.results[0];
+        for(var i=0;i<res.length;i++){
+          var cmd = parseVoiceMarkCommand(res[i].transcript);
+          if(cmd){ voiceMarkConfirm(cmd); return; }
+        }
+        var num = '';
+        for(var j=0;j<res.length && !num;j++) num = parseSpokenCowNumber(res[j].transcript);
+        if(!num){ Lite.toast('Did not catch a number — try again'); return; }
+        value = num;
+        showValue();
+        Lite.toast('Heard ' + num);
+        var go = document.getElementById('liteGo');
+        if(go && alive()) go.click();   // open her card right away, same as the keypad Go
+      };
+      rec.onerror = function(ev){
+        var e = ev && ev.error;
+        if(e === 'not-allowed' || e === 'service-not-allowed') Lite.toast('Allow the microphone for this app, or use the keypad');
+        else if(e === 'no-speech') Lite.toast("Didn't hear anything — try again");
+        else if(e !== 'aborted') Lite.toast('Voice did not work — use the keypad');
+        heard = true;
+      };
+      rec.onend = function(){ if(!heard) Lite.toast("Didn't hear anything — try again"); reset(); };
+      try{ rec.start(); }catch(e){ reset(); Lite.toast('Voice did not work — use the keypad'); }
+    }
+
     // Number pad
     home.addEventListener('click', function(e){
       var digit = e.target.closest('.lite-digit');
@@ -313,6 +429,7 @@
         var kind = tile.getAttribute('data-tile');
         if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
         if(kind === 'utilities'){ Lite.show('utilities'); return; }
+        if(kind === 'voice'){ voiceSearch(); return; }
         if(kind === 'askClaude'){
           if(!Lite.askClaude) Lite.toast('Opening Ask Claude\u2026');
           Lite.loadExtra('askclaude').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.askClaude.open(); })
