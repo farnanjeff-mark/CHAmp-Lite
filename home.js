@@ -212,7 +212,7 @@
   }
   function hideHdrArrows(){ ['liteToMore', 'liteToMain'].forEach(function(i){ var e = document.getElementById(i); if(e) e.style.display = 'none'; }); nav.more = nav.back = null; }
   var showOrig = Lite.show;
-  Lite.show = function(name){ if(name !== 'home') hideHdrArrows(); return showOrig.apply(this, arguments); };
+  Lite.show = function(name){ if(name !== 'home' && !(Lite.isWide && Lite.isWide())) hideHdrArrows(); return showOrig.apply(this, arguments); };
 
 
   function homeHtml(){
@@ -492,6 +492,7 @@
       if(JSON.stringify(layout()) + page === drawn) return;
       setPage(page === 'more' && !layout().more.length ? 'main' : page);
     }
+    Lite.homeRefresh = function(){ if(alive()){ updateCounts(); updateStatus(); } };
     nav.more = function(){ setPage('more'); };
     nav.back = function(){ setPage('main'); };
     setPage('main'); updateStatus();

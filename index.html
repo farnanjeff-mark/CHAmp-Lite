@@ -16,6 +16,16 @@
   #liteHeader:has(#liteSubtitle[style*="block"]){padding-bottom:4px;}
   body.printing-list #liteHeader{display:none !important;}
   #app{max-width:520px;margin:0 auto;padding:16px 14px 40px;}
+  /* a computer (wide, with a mouse): home on the left, every other screen on the right, like CHAmp */
+  html:has(body.lite-wide){background:#fff;}
+  body.lite-wide{background:#fff;--paper:#FFFFFF;--paper-raised:#EAF3FB;--line:#C5D9EC;--muted:#44627F;}
+  body.lite-wide #liteHeader{max-width:none;margin:0 0 0 388px;padding:22px 16px 0 16px;}
+  body.lite-wide #app{max-width:none;margin:0;padding:0;}
+  body.lite-wide #liteLeft{position:fixed;left:0;top:0;bottom:0;width:385px;box-sizing:border-box;overflow-y:auto;background:#CBBFAE;border-right:3px solid #2B2620;padding:0 0 30px;z-index:5;}
+  body.lite-wide #litePane{margin-left:388px;padding:16px 16px 40px;box-sizing:border-box;}
+  body.lite-wide #liteToMore, body.lite-wide #liteToMain{position:fixed !important;left:352px !important;right:auto !important;top:282px !important;bottom:auto !important;width:34px !important;height:44px !important;padding:0 !important;justify-content:center !important;z-index:6;}
+  body.lite-wide .modal-backdrop{left:388px;align-items:flex-start;background:rgba(0,0,0,.15);padding:12px 16px;box-sizing:border-box;overflow-y:auto;}
+  body.lite-wide .modal{max-width:none;border:3px solid #2B2620;border-radius:12px;max-height:none;margin:0 auto;}
 </style>
 </head>
 <body>
@@ -48,8 +58,8 @@ document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.le
   equipment: { file: 'equipment.js?v=2', screens: ['equipment'], data: ['equipment', 'equipment_maintenance'] }
 };</script>
 <script src="core.js?v=12"></script>
-<script src="app.js?v=6"></script>
-<script src="home.js?v=20"></script>
+<script src="app.js?v=7"></script>
+<script src="home.js?v=21"></script>
 <script src="cows.js?v=17"></script>
 <script src="records.js?v=11"></script>
 <script src="reports.js?v=6"></script>

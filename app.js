@@ -15,25 +15,81 @@
     var el = document.getElementById('liteSubtitle');
     if(el){ el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; }
   };
-  Lite.show = function(name, args){
+  // ---------- wide screen (a computer): home stays on the left, every other screen opens on the right, like CHAmp ----------
+  var WIDE_QUERY = 'screen and (min-width:1100px) and (hover:hover) and (pointer:fine)';
+  Lite.isWide = function(){ return !!(window.matchMedia && window.matchMedia(WIDE_QUERY).matches); };
+  var left = null, pane = null;
+  var PLACEHOLDER = '<p style="text-align:center;font:16px Arial,sans-serif;color:#44627F;margin:46px 0 0;">Pick a tile or enter a cow number on the left.</p>';
+  function ensureWide(){
+    if(left && left.isConnected) return;
+    root.innerHTML = '';
+    left = document.createElement('div'); left.id = 'liteLeft';
+    pane = document.createElement('div'); pane.id = 'litePane';
+    root.appendChild(left); root.appendChild(pane);
+  }
+  function renderInto(name, args, into){
     var fn = Lite.screens[name];
     var extra = fn ? null : extraFor(name);
     if(!fn && !extra){ Lite.toast('That screen is not built yet'); return; }
     var mine = ++showCount;
-    root.innerHTML = '';
+    into.innerHTML = '';
     Lite.setSubtitle('');
     window.scrollTo(0, 0);
-    if(fn){ fn(root, args || {}); return; }
-    waiting('Loading\u2026', false);
+    if(fn){ fn(into, args || {}); return; }
+    waiting('Loading…', false, null, null, into);
     Lite.loadExtra(extra).then(function(){
       if(mine === showCount && Lite.screens[name]) Lite.show(name, args);
     }).catch(function(){
-      if(mine === showCount) waiting('This part is not on your phone yet, and it could not be loaded. Check your signal.', true, name, args);
+      if(mine === showCount) waiting('This part is not on your phone yet, and it could not be loaded. Check your signal.', true, name, args, into);
     });
+  }
+  Lite.show = function(name, args){
+    var wide = Lite.isWide();
+    document.body.classList.toggle('lite-wide', wide);
+    if(!wide){
+      if(left){ left = pane = null; root.innerHTML = ''; }
+      return renderInto(name, args, root);
+    }
+    ensureWide();
+    if(!left.querySelector('#liteHome') && Lite.screens.home) renderInto('home', {}, left);
+    else if(Lite.homeRefresh) Lite.homeRefresh();
+    if(name === 'home'){ showCount++; pane.innerHTML = PLACEHOLDER; Lite.setSubtitle(''); window.scrollTo(0, 0); return; }
+    renderInto(name, args, pane);
   };
-  function waiting(message, retry, name, args){
+  if(window.matchMedia){
+    var mq = window.matchMedia(WIDE_QUERY);
+    var onMode = function(){ if(Lite.screens.home) Lite.show('home'); };
+    if(mq.addEventListener) mq.addEventListener('change', onMode); else if(mq.addListener) mq.addListener(onMode);
+  }
+  document.body.classList.toggle('lite-wide', Lite.isWide());
+  // on a computer, clicking the left side closes any pop-up that is open on the right
+  root.addEventListener('click', function(e){
+    if(!left || !left.contains(e.target)) return;
+    while(document.querySelector('.modal-backdrop')) Lite.closeModal();
+  }, true);
+  // on a computer, the keyboard drives the keypad (digits, Enter = Go, Backspace; Esc closes the pop-up or goes back to the pick-a-tile screen)
+  document.addEventListener('keydown', function(e){
+    if(!Lite.isWide() || e.ctrlKey || e.metaKey || e.altKey) return;
+    var a = document.activeElement, tag = a && a.tagName;
+    if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (a && a.isContentEditable)) return;
+    if(e.key === 'Escape'){
+      if(document.querySelector('.modal-backdrop')) Lite.closeModal(); else if(left) Lite.show('home');
+      return;
+    }
+    if(document.querySelector('.modal-backdrop') || document.querySelector('.vlt, #cbOverlay')) return;
+    if(a && a !== document.body && !(left && left.contains(a))) return;
+    var pad = document.getElementById('litePad');
+    if(!pad || !pad.offsetParent) return;
+    var btn = null;
+    if(/^[0-9]$/.test(e.key)) btn = pad.querySelector('.lite-digit[data-digit="' + e.key + '"]');
+    else if(e.key === 'Enter') btn = document.getElementById('liteGo');
+    else if(e.key === 'Backspace') btn = document.getElementById('liteBack');
+    if(btn){ e.preventDefault(); btn.click(); }
+  });
+  function waiting(message, retry, name, args, into){
+    into = into || root;
     var box = 'display:block;width:100%;box-sizing:border-box;background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:13px;margin-bottom:14px;font:700 14px Arial,sans-serif;text-transform:uppercase;color:#2B2620;cursor:pointer;';
-    root.innerHTML = '<button type="button" id="liteWaitHome" style="' + box + '">\ud83c\udfe0 Home</button>' +
+    into.innerHTML = '<button type="button" id="liteWaitHome" style="' + box + '">\ud83c\udfe0 Home</button>' +
       '<p style="text-align:center;font-size:15px;color:#2B2620;">' + Lite.escapeHtml(message) + '</p>' +
       (retry ? '<button type="button" id="liteWaitRetry" style="' + box + '">Try Again</button>' : '');
     document.getElementById('liteWaitHome').addEventListener('click', function(){ Lite.show('home'); });
@@ -114,7 +170,7 @@
   // Pop-up box used by the forms (same look as CHAmp's pop-ups; the style rules come with cows.js).
   // Pop-ups stack like CHAmp's: a form opened from the Calf Record sits on top of it, and closing it shows the Calf Record again.
   var modalStack = [];
-  Lite.closeModal = function(){ var top = modalStack.pop(); if(top) top.remove(); };
+  Lite.closeModal = function(){ var top = modalStack.pop(); if(top) top.remove(); if(left && Lite.homeRefresh) Lite.homeRefresh(); };
   Lite.openModal = function(html){
     var backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
