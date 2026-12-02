@@ -14,7 +14,7 @@
   function wireHome(){ document.getElementById('farmHomeBtn').addEventListener('click', function(){ Lite.show('home'); }); }
 
   // CHAmp's look for these screens (scoped so no other Lite screen changes)
-  var FARM_CSS = '#farmOperationsView .section-label{font-size:22px;letter-spacing:.02em;margin:24px 0 12px;}' +
+  var FARM_CSS = '#app #farmOperationsView, #app #farmNotesView{padding-left:4px;padding-right:4px;} #farmOperationsView .section-label{font-size:22px;letter-spacing:.02em;margin:24px 0 12px;}' +
     '#farmNotesView .modal-title, .modal .farm-title{color:#2B2620;}' +
     '#farmNotesSearchBox{font-family:Arial,sans-serif;font-size:16px;color:#2B2620;background:#F7F2E6;border:2px solid #2B2620;border-radius:10px;padding:10px 12px;box-sizing:border-box;min-width:0;}';
   (function(){ var st = document.createElement('style'); st.textContent = FARM_CSS; document.head.appendChild(st); })();
@@ -25,13 +25,32 @@
     Lite.setSubtitle('Farm Operations');
     root.innerHTML = '<div class="view" id="farmOperationsView">' +
       HOME_BTN + 'style="padding:14px 16px;font-size:16px;margin-bottom:24px;"><span style="font-size:26px;">🏠</span>&nbsp;&nbsp;Home</button>' +
+      '<div class="section-label">Haying &amp; Billing</div>' +
+      '<button class="btn btn-nav-tool btn-full" id="homeHayingBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🌾</span>&nbsp;&nbsp;Haying</button>' +
+      '<button class="btn btn-nav-tool btn-full" id="homeBillCustomerBtn" style="padding:12px 14px;font-size:15px;margin-bottom:8px;"><span style="font-size:20px;">🧾</span>&nbsp;&nbsp;Bill Customer</button>' +
+      '<button class="btn btn-nav-tool btn-full" id="homeBillHistoryBtn" style="padding:12px 14px;font-size:15px;margin-bottom:12px;"><span style="font-size:20px;">📜</span>&nbsp;&nbsp;Bill History</button>' +
       '<div class="section-label">Other Tools</div>' +
       '<button class="btn btn-outline btn-full" id="homeEquipmentBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">🔧</span>&nbsp;&nbsp;Equipment Maintenance</button>' +
       '<button class="btn btn-outline btn-full" id="homeFarmNotesBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">📝</span>&nbsp;&nbsp;Farm Notes</button>' +
+      '<button class="btn btn-outline btn-full" id="homePaymentsBtn" style="padding:11px 14px;font-size:14px;margin-bottom:8px;"><span style="font-size:18px;">💵</span>&nbsp;&nbsp;Payments</button>' +
+      '<button class="btn btn-outline btn-full" id="homeLoanCalcBtn" style="padding:11px 14px;font-size:14px;"><span style="font-size:18px;">💰</span>&nbsp;&nbsp;Loan Calculator</button>'
     '</div>';
     wireHome();
     document.getElementById('homeEquipmentBtn').addEventListener('click', function(){ Lite.show('equipment'); });
     document.getElementById('homeFarmNotesBtn').addEventListener('click', function(){ Lite.show('farmNotes'); });
+    document.getElementById('homeHayingBtn').addEventListener('click', function(){ Lite.show('haying'); });
+    document.getElementById('homeLoanCalcBtn').addEventListener('click', function(){ Lite.show('loanCalc'); });
+    function hayingPart(id, label, fn){
+      document.getElementById(id).addEventListener('click', function(){
+        var view = document.getElementById('farmOperationsView');
+        if(!Lite.haying) Lite.toast('Opening ' + label + '\u2026');
+        Lite.loadExtra('haying').then(function(){ if(view && view.isConnected && !document.querySelector('.modal-backdrop')) Lite.haying[fn](); })
+          .catch(function(){ Lite.toast(label + ' could not be loaded. Check your signal and try again.'); });
+      });
+    }
+    hayingPart('homeBillCustomerBtn', 'Bill Customer', 'billCustomer');
+    hayingPart('homeBillHistoryBtn', 'Bill History', 'billHistory');
+    hayingPart('homePaymentsBtn', 'Payments', 'payments');
   });
 
   // ---- Farm Notes ----

@@ -13,12 +13,13 @@
   html,body{margin:0;padding:0;background:#CBBFAE;font-family:Arial,sans-serif;color:#0C5A8E;}
   html,body{touch-action:manipulation;}
   #liteHeader{max-width:520px;margin:0 auto;padding:22px 28px 0;box-sizing:border-box;}
+  #liteHeader:has(#liteSubtitle[style*="block"]){padding-bottom:4px;}
   body.printing-list #liteHeader{display:none !important;}
   #app{max-width:520px;margin:0 auto;padding:16px 14px 40px;}
 </style>
 </head>
 <body>
-<div id="liteHeader"><div style="background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:10px 18px;box-shadow:0 3px 8px rgba(0,0,0,.18);text-align:center;"><p style="margin:0;white-space:nowrap;font-family:Arial,sans-serif;font-weight:700;letter-spacing:.01em;color:#2B2620;font-size:clamp(17px,5vw,26px);">Farnan Cattle Company</p><p id="liteSubtitle" style="display:none;font-family:Arial,sans-serif;font-weight:700;font-size:15px;margin:4px 0 0;letter-spacing:.08em;text-transform:uppercase;color:#3F1D4D;"></p></div></div>
+<div id="liteHeader"><div style="background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:10px 18px;box-shadow:0 3px 8px rgba(0,0,0,.18);text-align:center;"><p style="margin:0;white-space:nowrap;font-family:Arial,sans-serif;font-weight:700;letter-spacing:.01em;color:#2B2620;font-size:clamp(17px,5vw,26px);">Farnan Cattle Company</p><p id="liteSubtitle" style="display:none;font-family:Arial,sans-serif;font-weight:700;font-size:15px;margin:0;letter-spacing:.08em;text-transform:uppercase;color:#3F1D4D;"></p></div></div>
 <div id="app">Loading…</div>
 <script>
 /* no pinch-zoom: the screen stays the size it is */
@@ -31,17 +32,18 @@ document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.le
      downloads only that part. Everything else comes from the phone's saved copy. -->
 <!-- Extras: NOT loaded at startup. They load when first opened (and are quietly saved for no-signal use). -->
 <script>window.LITE_EXTRAS = {
-  farm: { file: 'farm.js?v=2', screens: ['farmOps', 'farmNotes'], data: ['farm_notes'] },
+  farm: { file: 'farm.js?v=4', screens: ['farmOps', 'farmNotes'], data: ['farm_notes'] },
   todo: { file: 'todo.js?v=1', screens: [] },
-  field: { file: 'field.js?v=3', screens: ['utilities', 'vetPreg', 'qcWeight', 'qcowWeight'], data: ['calf_weights'] },
+  field: { file: 'field.js?v=4', screens: ['utilities', 'vetPreg', 'qcWeight', 'qcowWeight'], data: ['calf_weights'] },
   bulk: { file: 'bulk.js?v=2', screens: [], data: ['locations', 'owners', 'cow_groups', 'medicines', 'med_reasons', 'bulls'] },
   lists: { file: 'lists.js?v=1', screens: ['manageBulls', 'manageMeds', 'manageLocations', 'manageOwners', 'manageGroups', 'manageReasons', 'recentlyDeleted'] },
   askclaude: { file: 'askclaude.js?v=1', screens: [] },
   tools: { file: 'tools.js?v=2', screens: ['importData'] },
   settings: { file: 'settings.js?v=1', screens: ['appInfo'] },
-  equipment: { file: 'equipment.js?v=1', screens: ['equipment'], data: ['equipment', 'equipment_maintenance'] }
+  haying: { file: 'haying.js?v=1', screens: ['haying', 'manageHayingFields', 'loanCalc'], data: ['haying_log', 'haying_fields', 'haying_customers', 'haying_bills', 'haying_bill_settings', 'payments'] },
+  equipment: { file: 'equipment.js?v=2', screens: ['equipment'], data: ['equipment', 'equipment_maintenance'] }
 };</script>
-<script src="core.js?v=8"></script>
+<script src="core.js?v=9"></script>
 <script src="app.js?v=5"></script>
 <script src="home.js?v=17"></script>
 <script src="cows.js?v=14"></script>

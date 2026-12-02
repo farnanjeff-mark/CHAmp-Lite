@@ -49,10 +49,16 @@
     farm_notes:      '/farm_notes?select=*',  // only read by the Farm Notes extra
     todos:           '/todos?select=*&order=created_at.asc',   // home count and the To-Do extra
     equipment:       '/equipment?select=*',   // these two only by the Equipment extra
-    equipment_maintenance: '/equipment_maintenance?select=*'
+    equipment_maintenance: '/equipment_maintenance?select=*',
+    haying_log:      '/haying_log?select=*',   // these six only by the Haying extra
+    haying_fields:   '/haying_fields?select=*&order=name.asc',
+    haying_customers:'/haying_customers?select=*&order=name.asc',
+    haying_bills:    '/haying_bills?select=*&order=created_at.desc',
+    haying_bill_settings: '/haying_bill_settings?select=*&limit=1',
+    payments:        '/payments?select=*'
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 8, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 9, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }

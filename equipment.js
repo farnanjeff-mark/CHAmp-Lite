@@ -16,7 +16,7 @@
   function fmtDate(iso){ if(!iso) return ''; return new Date(iso+'T00:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}); }
 
   // CHAmp's look (scoped to these screens)
-  var CSS = '#equipmentListView .modal-title{color:#2B2620;} .modal .farm-title{color:#2B2620;}' +
+  var CSS = '#app #equipmentListView, #app #equipmentDetailView{padding-left:4px;padding-right:4px;} #equipmentListView .modal-title{color:#2B2620;} .modal .farm-title{color:#2B2620;}' +
     '#equipmentList .cow-card{display:flex;justify-content:space-between;align-items:center;padding:14px;margin-bottom:10px;background:#F7F2E6;border:2px solid #2E88C4;border-left:8px solid #455B3D;border-radius:2px;cursor:pointer;color:#2B2620;}' +
     '#equipmentList .cow-num{font-size:22px;font-weight:700;font-family:Arial,sans-serif;} #equipmentList .cow-meta{font-family:Arial,sans-serif;font-size:13px;color:#6b6350;margin-top:2px;} #equipmentList .chev{font-size:20px;color:#2B2620;opacity:.4;}' +
     '#equipmentDetailView .detail-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2B2620;padding-bottom:14px;margin-bottom:16px;color:#2B2620;}' +
