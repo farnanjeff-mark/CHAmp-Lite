@@ -430,7 +430,12 @@
         Lite.show('cards', { cows: found });
         return;
       }
-      if(e.target.closest('#liteAddCow')){ Lite.toast('Add Cow opens in a later step'); return; }
+      if(e.target.closest('#liteAddCow')){
+        if(!Lite.addCow) Lite.toast('Opening Add Cow\u2026');
+        Lite.loadExtra('addcow').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.addCow.open(); })
+          .catch(function(){ Lite.toast('Add Cow could not be loaded. Check your signal and try again.'); });
+        return;
+      }
       if(e.target.closest('#liteProfile')){ Lite.show('cattle'); return; }
       var tile = e.target.closest('.lite-tile');
       if(tile){
