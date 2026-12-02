@@ -149,8 +149,14 @@
     ['askClaude', 'Ask Claude', function(m){ return iconTile('askClaude', '&#128172;', 'Ask Claude', m); }],
     ['utilities', 'Utilities', function(m){ return iconTile('utilities', '&#128736;&#65039;', 'Utilities', m); }],
     ['voice', 'Voice', function(m){ return iconTile('voice', '&#127908;', 'Voice', m); }],
-    ['vault', 'Vault', function(m){ return iconTile('vault', '&#128272;', 'Vault', m); }]
+    ['vault', 'Vault', function(m){ return iconTile('vault', '&#128272;', 'Vault', m); }],
+    ['checkbook', 'Register', function(m){ return iconTile('checkbook', '&#128210;', 'Register', m); }]
   ];
+  // Like CHAmp, the Register only shows on a computer screen (wide, with a mouse). On a phone it is left out of Main, More and the
+  // Settings list; nothing about its saved place is lost, because the layout fix-up puts any missing tile back at the end.
+  var WIDE_ONLY = ['checkbook'];
+  function isComputer(){ return window.innerWidth >= 1000 && !!(window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches); }
+  function availKeys(){ return TILE_DEFS.map(function(d){ return d[0]; }).filter(function(k){ return WIDE_ONLY.indexOf(k) === -1 || isComputer(); }); }
   var LAYOUT_KEY = 'champlite_home_layout';
   // { order: [keys], more: [keys] } from the saved settings; anything missing or unknown is fixed up.
   // "more" tiles live on the second page. Utilities can go to More too; the More arrow always shows when anything is there.
@@ -160,13 +166,14 @@
     var saved = {};
     try{ saved = JSON.parse(raw || '{}') || {}; }catch(e){ saved = {}; }
     if(!saved || typeof saved !== 'object') saved = {};
-    var known = TILE_DEFS.map(function(d){ return d[0]; });
+    var known = availKeys();
     var order = (Array.isArray(saved.order) ? saved.order : []).filter(function(k, i, a){ return known.indexOf(k) !== -1 && a.indexOf(k) === i; });
     known.forEach(function(k){ if(order.indexOf(k) === -1) order.push(k); });
     var more = (Array.isArray(saved.more) ? saved.more : []).filter(function(k){ return known.indexOf(k) !== -1; });
     return { order: order, more: more };
   }
-  Lite.homeTiles = { defs: TILE_DEFS.map(function(d){ return [d[0], d[1]]; }), layout: layout, key: LAYOUT_KEY };
+  Lite.homeTiles = { layout: layout, key: LAYOUT_KEY };
+  Object.defineProperty(Lite.homeTiles, 'defs', { get: function(){ var ok = availKeys(); return TILE_DEFS.filter(function(d){ return ok.indexOf(d[0]) !== -1; }).map(function(d){ return [d[0], d[1]]; }); } });
   // Main: rows of four (a last row of two or one is stretched across). More: big tiles, two per row (a lone last tile keeps full-row width).
   var renderedLayout = '';
   function tilesHtml(page){
@@ -431,6 +438,12 @@
         if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
         if(kind === 'utilities'){ Lite.show('utilities'); return; }
         if(kind === 'voice'){ voiceSearch(); return; }
+        if(kind === 'checkbook'){
+          if(!Lite.checkbook) Lite.toast('Opening Register\u2026');
+          Lite.loadExtra('checkbook').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.checkbook.open(); })
+            .catch(function(){ Lite.toast('Register could not be loaded. Check your signal and try again.'); });
+          return;
+        }
         if(kind === 'vault'){
           if(!Lite.vault) Lite.toast('Opening Vault\u2026');
           Lite.loadExtra('vault').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.vault.open(); })

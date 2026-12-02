@@ -73,6 +73,8 @@
     var keys = Object.keys(extras());
     for(var i = 0; i < keys.length; i++){
       var extra = extras()[keys[i]];
+      // a computer-only part (the Register) is not downloaded in the background on a phone
+      if(extra.wideOnly && !(window.innerWidth >= 1000 && window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches)) continue;
       try{
         if(window.caches){
           var store = await caches.open('champlite-parts-v1');
