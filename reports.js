@@ -7,6 +7,10 @@
   var HEADERS = Lite.HEADERS;
   ['cows','breeding_records','calvings','treatments','general_notes','weights','heat_log','home_stats_settings','calf_treatments','calf_weights','app_settings','herd_tally'].forEach(function(n){ if(!D[n]) D[n] = []; });
   function showToast(m){ Lite.toast(m); }
+  function api(path, options){ return Lite.api(path, options); }
+  var queuePendingWrite = Lite.queueWrite, makeLocalId = Lite.makeLocalId;
+  function saveOfflineCache(){ Lite.saveCopy('cows'); }
+  function renderList(){ document.dispatchEvent(new CustomEvent('lite:bulk')); }
   function openModal(html){ return Lite.openModal(html); }
   function closeModal(){ Lite.closeModal(); }
   function escapeHtml(s){ return Lite.escapeHtml(s); }
@@ -55,7 +59,7 @@
   var fieldCountChecked = new Set();
   try{ var savedChecks = JSON.parse(localStorage.getItem(FIELD_COUNT_STORE_KEY) || '[]'); if(Array.isArray(savedChecks)) fieldCountChecked = new Set(savedChecks); }catch(e){}
   function saveFieldCountChecked(){ try{ localStorage.setItem(FIELD_COUNT_STORE_KEY, JSON.stringify(Array.from(fieldCountChecked))); }catch(e){} }
-  var fieldCountHideSnapshot = null, lastFieldCountMatched = [], lastFieldCountCalvesOnly = false;
+  var fieldCountHideSnapshot = null, lastFieldCountMatched = [], lastFieldCountCalvesOnly = false, lastFieldCountHeatOnly = false;
   var herdTally = D.herd_tally;
   // ---- CHAmp's code, copied ----
     function populateFieldCountFilters(){
@@ -80,6 +84,8 @@
       const locVal = document.getElementById('fieldCountLocationFilter').value;
       const grpVal = document.getElementById('fieldCountGroupFilter').value;
       const calvesOnly = document.getElementById('fieldCountCalvesOnly').checked;
+      const heatOnly = document.getElementById('fieldCountInHeatOnly').checked;
+      document.getElementById('fieldCountAddCowBtn').classList.toggle('hidden', !locVal);
       let matched = D.cows.filter(c=> isActiveStatus(c) && (!locVal || c.lot===locVal) && (!grpVal || c.cow_group===grpVal));
       if(calvesOnly){
         matched = matched
@@ -87,15 +93,36 @@
           .filter(x=> x.calf)
           .map(x=> x.cow);
       }
-      matched.sort((a,b)=> Lite.cowNumCmp(a.number, b.number));
+      if(heatOnly) matched = matched.filter(c=>c.in_heat);
+      // In Heat only with All Locations: group by farm (cows with no location go last), then by cow number.
+      const groupByFarm = heatOnly && !locVal;
+      matched.sort((a,b)=>{
+        if(groupByFarm){
+          const la = a.lot || '', lb = b.lot || '';
+          if(la !== lb){ if(!la) return 1; if(!lb) return -1; return la.localeCompare(lb); }
+        }
+        return Lite.cowNumCmp(a.number, b.number);
+      });
       const shown = fieldCountHideSnapshot ? matched.filter(c=>!fieldCountHideSnapshot.has(c.number)) : matched;
       lastFieldCountMatched = shown;
       lastFieldCountCalvesOnly = calvesOnly;
+      lastFieldCountHeatOnly = heatOnly;
       const listEl = document.getElementById('fieldCountList');
       const noneEl = document.getElementById('noFieldCountCows');
+      const printBtn = document.getElementById('fieldCountPrintBtn');
       listEl.innerHTML = '';
       noneEl.classList.toggle('hidden', shown.length !== 0);
+      printBtn.classList.toggle('hidden', shown.length === 0);
+      let lastFarmShown = null;
       shown.forEach(cow=>{
+        if(groupByFarm && (cow.lot || '') !== lastFarmShown){
+          lastFarmShown = cow.lot || '';
+          const farmCount = shown.filter(c=> (c.lot || '') === lastFarmShown).length;
+          const head = document.createElement('div');
+          head.style.cssText = 'background:#E6F1FB;border:2px solid #0274BA;border-radius:10px;padding:8px 12px;margin-top:6px;font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#0C447C;display:flex;justify-content:space-between;align-items:center;';
+          head.innerHTML = `<span>${escapeHtml(lastFarmShown || 'No location')}</span><span>${farmCount} cow${farmCount!==1?'s':''}</span>`;
+          listEl.appendChild(head);
+        }
         const isChecked = fieldCountChecked.has(cow.number);
         const calf = calvesOnly ? activeCalfFor(cow.number) : null;
         const row = document.createElement('div');
@@ -114,6 +141,109 @@
         listEl.appendChild(row);
       });
       document.getElementById('fieldCountTally').textContent = `${matched.filter(c=>fieldCountChecked.has(c.number)).length} of ${matched.length} checked`;
+    }
+    function fieldCountAddCowModal(){
+      const locVal = document.getElementById('fieldCountLocationFilter').value;
+      if(!locVal) return;
+      const modal = openModal(`
+        <div class="modal-title">Add cow to ${escapeHtml(locVal)}</div>
+        <input type="text" id="fcAddSearch" placeholder="Type cow number" autocomplete="off" style="margin-bottom:10px;"/>
+        <div id="fcAddList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto;"></div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="fcAddCancel">Cancel</button>
+        </div>
+      `);
+      const listEl = modal.querySelector('#fcAddList');
+      const searchEl = modal.querySelector('#fcAddSearch');
+      modal.querySelector('#fcAddCancel').addEventListener('click', closeModal);
+      function drawList(){
+        const q = searchEl.value.trim().toLowerCase();
+        const options = D.cows
+          .filter(c=> isActiveStatus(c) && c.lot !== locVal && (!q || String(c.number).toLowerCase().includes(q)))
+          .sort((a,b)=> Lite.cowNumCmp(a.number, b.number))
+          .slice(0, 50);
+        listEl.innerHTML = options.length ? '' : '<p class="empty">No matching cows.</p>';
+        options.forEach(cow=>{
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px 12px;cursor:pointer;';
+          row.innerHTML = `<span style="font-family:Arial,sans-serif;font-size:16px;font-weight:700;color:#333;">#${escapeHtml(cow.number)}</span>
+            <span style="font-family:Arial,sans-serif;font-size:12px;color:#6b6350;">${cow.lot ? 'Now in ' + escapeHtml(cow.lot) : 'No location'}</span>`;
+          row.addEventListener('click', ()=> moveCowToLocation(cow.number, locVal));
+          listEl.appendChild(row);
+        });
+      }
+      searchEl.addEventListener('input', drawList);
+      drawList();
+    }
+    async function moveCowToLocation(num, lot){
+      const body = { lot };
+      function finish(msg){
+        saveOfflineCache();
+        closeModal();
+        renderFieldCountList();
+        renderList();
+        showToast(msg);
+      }
+      try{
+        const updated = await api('/cows?number=eq.' + encodeURIComponent(num), {
+          method:'PATCH',
+          headers: Object.assign({}, HEADERS, {'Prefer':'return=representation'}),
+          body: JSON.stringify(body)
+        });
+        const idx = D.cows.findIndex(c=>c.number===num);
+        if(idx !== -1) D.cows[idx] = updated[0];
+        finish('#' + num + ' added to ' + lot);
+      }catch(e){
+        if(e && e.isNetworkFailure){
+          const idx = D.cows.findIndex(c=>c.number===num);
+          if(idx !== -1) D.cows[idx] = Object.assign({}, D.cows[idx], body, { _pendingLotSync: true });
+          queuePendingWrite({
+            localId: makeLocalId('pw'),
+            kind: 'update', table: 'cows', field: 'lot', cowNumber: num,
+            method: 'PATCH', path: '/cows?number=eq.' + encodeURIComponent(num),
+            body
+          });
+          finish('Saved on this phone — will sync when you have signal');
+        } else {
+          showToast('Could not save — try again');
+        }
+      }
+    }
+    function printFieldCount(){
+      const printRows = fieldCountHideSnapshot ? lastFieldCountMatched.filter(c=>!fieldCountChecked.has(c.number)) : lastFieldCountMatched;
+      if(printRows.length === 0){ showToast('Nothing to print'); return; }
+      const locVal = document.getElementById('fieldCountLocationFilter').value;
+      const grpVal = document.getElementById('fieldCountGroupFilter').value;
+      const rowsHtml = printRows.map((cow,i)=>{
+        const calf = lastFieldCountCalvesOnly ? activeCalfFor(cow.number) : null;
+        const checked = fieldCountChecked.has(cow.number) ? '✓' : '';
+        return `<tr style="background:${i%2===0?'#fff':'#F7F2E6'};">
+          <td style="padding:6px;">${checked}</td>
+          <td style="padding:6px;">#${escapeHtml(cow.number)}</td>
+          <td style="padding:6px;">${escapeHtml(cow.lot||'')}</td>
+          <td style="padding:6px;">${escapeHtml(cow.cow_group||'')}</td>
+          ${lastFieldCountCalvesOnly ? `<td style="padding:6px;">${calf ? calfSexLabel(calf.calf_sex) : ''}</td><td style="padding:6px;">${calf ? fmtDateShort(calf.calving_date) : ''}</td>` : ''}
+        </tr>`;
+      }).join('');
+      const headerCells = ['✓','Cow #','Location','Group'].concat(lastFieldCountCalvesOnly ? ['Calf Sex','Birth Date'] : []);
+      const subtitleParts = [];
+      if(locVal) subtitleParts.push('Location: '+locVal);
+      if(grpVal) subtitleParts.push('Group: '+grpVal);
+      if(fieldCountHideSnapshot) subtitleParts.push('Unchecked only');
+      if(lastFieldCountCalvesOnly) subtitleParts.push('Calves only');
+      if(lastFieldCountHeatOnly) subtitleParts.push('In Heat only');
+      document.getElementById('printListOutput').innerHTML = `
+        <div style="padding:24px;font-family:Arial,sans-serif;color:#000;">
+          <h2 style="margin:0 0 4px;">Farnan Cattle Co. — Field Count</h2>
+          <div style="font-size:13px;color:#555;margin-bottom:16px;">Printed ${fmtDate(todayLocal())}${subtitleParts.length ? ' · '+subtitleParts.join(' · ') : ''} · ${printRows.length} cow${printRows.length!==1?'s':''}</div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead><tr>${headerCells.map(h=>`<th style="text-align:left;padding:6px;border-bottom:2px solid #000;">${h}</th>`).join('')}</tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      document.body.classList.add('printing-list');
+      requestAnimationFrame(()=> requestAnimationFrame(()=> window.print()));
     }
     function renderHerdTally(){
       const el = document.getElementById('herdTallyContent');
@@ -894,7 +1024,7 @@
     if(document.getElementById('lite-tools-css')) return;
     var st = document.createElement('style'); st.id = 'lite-tools-css'; st.textContent = TOOLS_CSS; document.head.appendChild(st);
   }
-  var FC_HTML = "    <button class=\"btn btn-outline btn-full\" id=\"fieldCountHomeBtn\" style=\"margin-bottom:16px;\">\ud83c\udfe0 Home</button>\n    <div class=\"modal-title\" style=\"margin-bottom:14px;\">Field Count</div>\n    <div style=\"font-family:Arial,sans-serif;font-size:12px;color:#8a8163;margin-bottom:12px;\">A live, on-screen tally for counting cows by location/group \u2014 nothing here is saved to your cow records.</div>\n    <div style=\"display:flex;gap:8px;margin-bottom:12px;\">\n      <select id=\"fieldCountLocationFilter\" style=\"flex:1;\"></select>\n      <select id=\"fieldCountGroupFilter\" style=\"flex:1;\"></select>\n    </div>\n    <div style=\"display:flex;gap:8px;margin-bottom:10px;\">\n      <label style=\"flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#0274BA;border:2px solid #0274BA;border-radius:10px;padding:10px 12px;cursor:pointer;box-shadow:0 2px 5px rgba(43,38,32,.16);\">\n        <input type=\"checkbox\" id=\"fieldCountCalvesOnly\" style=\"width:18px;height:18px;accent-color:#fff;\"/>\n        <span style=\"font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;\">Calves only</span>\n      </label>\n      <button class=\"btn\" id=\"fieldCountHideBtn\" aria-pressed=\"false\" style=\"flex:1;background:#0274BA;color:#fff;border-color:#0274BA;justify-content:center;padding:10px 12px;\">Hide checked: OFF</button>\n    </div>\n    <div style=\"display:flex;gap:8px;align-items:stretch;margin-bottom:14px;\">\n      <div style=\"flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#E6F1FB;border:2px solid #0274BA;border-radius:10px;padding:6px 10px;\">\n        <span id=\"fieldCountTally\" style=\"font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#0C447C;\">0 of 0 checked</span>\n        <button class=\"btn\" id=\"fieldCountClearBtn\" style=\"background:#A32D2D;color:#fff;border:none;font-size:12px;padding:8px 12px;\">Clear all</button>\n      </div>\n    </div>\n    <div id=\"fieldCountList\" style=\"display:flex;flex-direction:column;gap:6px;\"></div>\n    <p id=\"noFieldCountCows\" class=\"empty hidden\">No cows match this filter.</p>";
+  var FC_HTML = "    <button class=\"btn btn-outline btn-full\" id=\"fieldCountHomeBtn\" style=\"margin-bottom:16px;\">🏠 Home</button>\n    <div class=\"modal-title\" style=\"margin-bottom:14px;\">Field Count</div>\n    <div style=\"font-family:Arial,sans-serif;font-size:12px;color:#8a8163;margin-bottom:12px;\">A live, on-screen tally for counting cows by location/group — nothing here is saved to your cow records.</div>\n    <div style=\"display:flex;gap:8px;margin-bottom:12px;\">\n      <select id=\"fieldCountLocationFilter\" style=\"flex:1;\"></select>\n      <select id=\"fieldCountGroupFilter\" style=\"flex:1;\"></select>\n    </div>\n    <div style=\"display:flex;gap:8px;margin-bottom:10px;\">\n      <label style=\"flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#0274BA;border:2px solid #0274BA;border-radius:10px;padding:10px 12px;cursor:pointer;box-shadow:0 2px 5px rgba(43,38,32,.16);\">\n        <input type=\"checkbox\" id=\"fieldCountCalvesOnly\" style=\"width:18px;height:18px;accent-color:#fff;\"/>\n        <span style=\"font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;\">Calves only</span>\n      </label>\n      <label style=\"flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#0274BA;border:2px solid #0274BA;border-radius:10px;padding:10px 12px;cursor:pointer;box-shadow:0 2px 5px rgba(43,38,32,.16);\">\n        <input type=\"checkbox\" id=\"fieldCountInHeatOnly\" style=\"width:18px;height:18px;accent-color:#fff;\"/>\n        <span style=\"font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;\">In Heat only</span>\n      </label>\n    </div>\n    <div style=\"display:flex;gap:8px;margin-bottom:10px;\">\n      <button class=\"btn\" id=\"fieldCountHideBtn\" aria-pressed=\"false\" style=\"flex:1;background:#0274BA;color:#fff;border-color:#0274BA;justify-content:center;padding:10px 12px;\">Hide checked: OFF</button>\n    </div>\n    <div style=\"display:flex;gap:8px;align-items:stretch;margin-bottom:14px;\">\n      <button class=\"btn hidden\" id=\"fieldCountAddCowBtn\" style=\"background:#0274BA;color:#fff;border-color:#0274BA;justify-content:center;padding:10px 14px;\">Add cow</button>\n      <div style=\"flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#E6F1FB;border:2px solid #0274BA;border-radius:10px;padding:6px 10px;\">\n        <span id=\"fieldCountTally\" style=\"font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#0C447C;\">0 of 0 checked</span>\n        <button class=\"btn\" id=\"fieldCountClearBtn\" style=\"background:#A32D2D;color:#fff;border:none;font-size:12px;padding:8px 12px;\">Clear all</button>\n      </div>\n    </div>\n    <button class=\"btn btn-outline btn-full hidden\" id=\"fieldCountPrintBtn\" style=\"margin-bottom:14px;\">🖨️ Print</button>\n    <div id=\"fieldCountList\" style=\"display:flex;flex-direction:column;gap:6px;\"></div>\n    <p id=\"noFieldCountCows\" class=\"empty hidden\">No cows match this filter.</p>";
   var HT_HTML = "    <button class=\"btn btn-outline btn-full\" id=\"herdTallyHomeBtn\" style=\"margin-bottom:16px;\">\ud83c\udfe0 Home</button>\n    <div class=\"modal-title\" style=\"margin-bottom:14px;\">Herd Tally</div>\n    <button class=\"btn\" id=\"headcountByOwnerBtn\" style=\"width:100%;background:#fff;border:1.5px solid #2E88C4;color:#0C5A8E;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;font-size:15px;margin-bottom:8px;\"><span style=\"font-size:20px;\">\ud83d\udcca</span>Headcount</button>\n    <button class=\"btn btn-outline btn-full\" id=\"herdTallyPrintBtn\" style=\"margin-bottom:14px;\">\ud83d\udda8\ufe0f Print</button>\n    <div id=\"herdTallyContent\"></div>\n    <div id=\"herdTallyEmptyState\" class=\"empty hidden\">No locations added yet.<br/>Tap \"+ Add Location\" to get started.</div>\n    <button class=\"btn btn-nav-tool btn-full\" id=\"addHerdTallyLocationBtn\" style=\"margin-top:14px;\">+ Add Location</button>";
   // open a screen: show what's saved on the phone right away, refresh from the database behind it
   function openToolScreen(root, id, html, tables, draw){
@@ -921,6 +1051,9 @@
     document.getElementById('fieldCountLocationFilter').addEventListener('change', renderFieldCountList);
     document.getElementById('fieldCountGroupFilter').addEventListener('change', renderFieldCountList);
     document.getElementById('fieldCountCalvesOnly').addEventListener('change', renderFieldCountList);
+    document.getElementById('fieldCountInHeatOnly').addEventListener('change', renderFieldCountList);
+    document.getElementById('fieldCountPrintBtn').addEventListener('click', printFieldCount);
+    document.getElementById('fieldCountAddCowBtn').addEventListener('click', fieldCountAddCowModal);
     document.getElementById('fieldCountHideBtn').addEventListener('click', function(){ setFieldCountHide(!fieldCountHideSnapshot); });
     document.getElementById('fieldCountClearBtn').addEventListener('click', function(){
       if(fieldCountChecked.size === 0) return;
