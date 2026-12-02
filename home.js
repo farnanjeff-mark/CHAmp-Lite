@@ -280,7 +280,7 @@
       var c = Lite.homeCounts();
       ['todo', 'calved', 'dueSoon', 'calvedSince', 'activity', 'flagged', 'open', 'inHeat', 'activity', 'fieldCount', 'tally'].forEach(function(key){
         var el = document.getElementById('n-' + key);
-        if(el) el.textContent = ready(key) ? cap(c[key]) : '–';
+        if(el) el.textContent = ready(key) ? (key === 'calvedSince' ? String(c[key]) : cap(c[key])) : '–';
       });
       var lbl = document.getElementById('l-calvedSince');
       if(lbl && ready('calvedSince')) lbl.textContent = c.calvedSinceDate ? fmtDateShort(c.calvedSinceDate) : 'Set date';
