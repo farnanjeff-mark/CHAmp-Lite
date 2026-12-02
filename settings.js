@@ -82,14 +82,16 @@
     var busy = false;
     function draw(){
       var lay = T.layout();
-      list.innerHTML = '<div style="font-family:Arial,sans-serif;font-size:13px;color:#44627F;padding:4px 0 2px;">Switch a button to More to move it to the second page (blue arrow on Home). Profile, Tally, To Do and Activity stay at the top of Main.</div>' +
+      list.innerHTML = '<div style="font-family:Arial,sans-serif;font-size:13px;color:#44627F;padding:4px 0 2px;">Pick where each button goes: Top (up to ' + T.topMax + ', next to Profile), Main, or More (second page, blue arrow on Home). Profile stays fixed. The arrows set the order.</div>' +
+        '<div class="setting-row" style="gap:8px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;color:#0C5A8E;"><span style="flex:1;"></span><span style="width:76px;"></span><span style="width:46px;text-align:center;">Top</span><span style="width:46px;text-align:center;">Main</span><span style="width:46px;text-align:center;">More</span></div>' +
         lay.order.map(function(k, i){
-          var on = lay.more.indexOf(k) !== -1, first = i === 0, last = i === lay.order.length - 1;
+          var zone = lay.top.indexOf(k) !== -1 ? 'top' : (lay.more.indexOf(k) !== -1 ? 'more' : 'main'), first = i === 0, last = i === lay.order.length - 1;
+          function radio(z){ return '<label style="width:46px;display:flex;justify-content:center;"><input type="radio" name="zone-' + k + '" data-zone-id="' + k + '" value="' + z + '"' + (zone === z ? ' checked' : '') + ' style="width:22px;height:22px;accent-color:#0C5A8E;"/></label>'; }
           return '<div class="setting-row" style="align-items:center;gap:8px;">' +
             '<span style="flex:1;min-width:0;">' + esc(labels[k]) + '</span>' +
             '<button type="button" data-up="' + k + '" style="' + arrowStyle + (first ? 'opacity:.3;' : '') + '" aria-label="Move ' + esc(labels[k]) + ' up">&#9650;</button>' +
             '<button type="button" data-down="' + k + '" style="' + arrowStyle + (last ? 'opacity:.3;' : '') + '" aria-label="Move ' + esc(labels[k]) + ' down">&#9660;</button>' +
-            '<label style="display:flex;align-items:center;gap:6px;font-family:Arial,sans-serif;font-size:12px;color:#0C5A8E;" title="' + 'Show on More page' + '"><span style="width:34px;text-align:right;">' + (on ? 'More' : 'Main') + '</span><span class="switch"><input type="checkbox" data-id="' + k + '"' + (on ? ' checked' : '') + '/><span class="slider"></span></span></label></div>';
+            radio('top') + radio('main') + radio('more') + '</div>';
         }).join('');
     }
     async function save(next){
@@ -119,14 +121,19 @@
       var lay = T.layout(), id = up || down, i = lay.order.indexOf(id), j = i + (up ? -1 : 1);
       if(j < 0 || j >= lay.order.length) return;
       var order = lay.order.slice(); order[i] = order[j]; order[j] = id;
-      save({ order: order, more: lay.more });
+      save({ order: order, more: lay.more, top: lay.top });
     });
     list.addEventListener('change', function(e){
-      var cb = e.target, id = cb.getAttribute('data-id'); if(!id) return;
-      if(busy){ cb.checked = !cb.checked; return; }
-      var lay = T.layout(), more = lay.more.filter(function(k){ return k !== id; });
-      if(cb.checked) more.push(id);
-      save({ order: lay.order, more: more });
+      var rb = e.target, id = rb.getAttribute('data-zone-id'); if(!id) return;
+      if(busy){ draw(); return; }
+      var lay = T.layout(), zone = rb.value;
+      var top = lay.top.filter(function(k){ return k !== id; }), more = lay.more.filter(function(k){ return k !== id; });
+      if(zone === 'top'){
+        if(top.length >= T.topMax){ msg.textContent = 'The top row is full (' + T.topMax + '). Move one of them to Main or More first.'; draw(); return; }
+        top.push(id);
+      } else if(zone === 'more') more.push(id);
+      msg.textContent = '';
+      save({ order: lay.order, more: more, top: top });
     });
     draw();
     return draw;

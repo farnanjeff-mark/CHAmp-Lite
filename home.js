@@ -137,6 +137,9 @@
   // The movable tiles, in their first-time order. The arrangement is saved in the shared settings table
   // under Lite's own name (CHAmp's own layout row is never touched).
   var TILE_DEFS = [
+    ['tally', 'Tally', function(m){ return iconTile('tally', '&#128290;', 'Tally', m); }],
+    ['todo', 'To Do', function(m){ return countTile('todo', 'To Do', m); }],
+    ['activity', 'Activity', function(m){ return countTile('activity', 'Activity', m); }],
     ['calved', 'Calved', function(m){ return countTile('calved', 'Calved', m); }],
     ['dueSoon', 'Due Soon', function(m){ return countTile('dueSoon', 'Due Soon', m); }],
     ['calvedSince', 'Calved Since', function(m){ return countTile('calvedSince', 'Calved Since', m); }],
@@ -158,6 +161,7 @@
   function isComputer(){ return window.innerWidth >= 1000 && !!(window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches); }
   function availKeys(){ return TILE_DEFS.map(function(d){ return d[0]; }).filter(function(k){ return WIDE_ONLY.indexOf(k) === -1 || isComputer(); }); }
   var LAYOUT_KEY = 'champlite_home_layout';
+  var TOP_DEFAULT = ['tally', 'todo', 'activity'], TOP_MAX = 3;
   // { order: [keys], more: [keys] } from the saved settings; anything missing or unknown is fixed up.
   // "more" tiles live on the second page. Utilities can go to More too; the More arrow always shows when anything is there.
   function layout(){
@@ -169,17 +173,19 @@
     var known = availKeys();
     var order = (Array.isArray(saved.order) ? saved.order : []).filter(function(k, i, a){ return known.indexOf(k) !== -1 && a.indexOf(k) === i; });
     known.forEach(function(k){ if(order.indexOf(k) === -1) order.push(k); });
-    var more = (Array.isArray(saved.more) ? saved.more : []).filter(function(k){ return known.indexOf(k) !== -1; });
-    return { order: order, more: more };
+    // "top" = the (up to 3) tiles in the top row next to Profile. First time (nothing saved): Tally, To Do, Activity, like before.
+    var top = (Array.isArray(saved.top) ? saved.top : TOP_DEFAULT).filter(function(k, i, a){ return known.indexOf(k) !== -1 && a.indexOf(k) === i; }).slice(0, TOP_MAX);
+    var more = (Array.isArray(saved.more) ? saved.more : []).filter(function(k){ return known.indexOf(k) !== -1 && top.indexOf(k) === -1; });
+    return { order: order, more: more, top: top };
   }
-  Lite.homeTiles = { layout: layout, key: LAYOUT_KEY };
+  Lite.homeTiles = { layout: layout, key: LAYOUT_KEY, topMax: TOP_MAX };
   Object.defineProperty(Lite.homeTiles, 'defs', { get: function(){ var ok = availKeys(); return TILE_DEFS.filter(function(d){ return ok.indexOf(d[0]) !== -1; }).map(function(d){ return [d[0], d[1]]; }); } });
   // Main: rows of four (a last row of two or one is stretched across). More: big tiles, two per row (a lone last tile keeps full-row width).
   var renderedLayout = '';
   function tilesHtml(page){
     var lay = layout(); renderedLayout = JSON.stringify(lay) + (page || 'main');
     var isMore = page === 'more';
-    var show = lay.order.filter(function(k){ return (lay.more.indexOf(k) !== -1) === isMore; });
+    var show = lay.order.filter(function(k){ return lay.top.indexOf(k) === -1 && (lay.more.indexOf(k) !== -1) === isMore; });
     var build = {}; TILE_DEFS.forEach(function(d){ build[d[0]] = d[2]; });
     var per = isMore ? 2 : 4, out = '';
     for(var i = 0; i < show.length; i += per){
@@ -191,6 +197,13 @@
     }
     return out;
   }
+  // Top row: Profile (fixed) plus up to three tiles of your choice, in the order they are listed in Settings.
+  function topRowHtml(){
+    var lay = layout(), build = {}; TILE_DEFS.forEach(function(d){ build[d[0]] = d[2]; });
+    return '<div id="liteProfile" role="button" style="' + tileBox + 'font-size:14px;font-weight:700;letter-spacing:.02em;"><span style="font-size:24px;line-height:1;">&#128046;</span>Profile</div>' +
+      lay.order.filter(function(k){ return lay.top.indexOf(k) !== -1; }).map(function(k){ return build[k](''); }).join('');
+  }
+  function topRowCols(){ return 'repeat(' + (1 + layout().top.length) + ',minmax(0,1fr))'; }
   // The More / Back arrows live inside the white "Farnan Cattle Company" box, like CHAmp on a phone (right end = More, left end = back to Main).
   function tabSvg(dir){
     return '<svg viewBox="0 0 22 44" width="30" height="44" aria-hidden="true"><path d="' + (dir === 'r' ? 'M2 3 L19 22 L2 41 Z' : 'M20 3 L3 22 L20 41 Z') +
@@ -223,10 +236,7 @@
     return '' +
     '<div id="liteHome" style="font-family:Arial,sans-serif;position:relative;padding:0 14px;">' +
       '<style>#liteTiles.more .lite-tile{min-height:104px !important;gap:6px;}#liteTiles.more .lite-tile span:first-child{font-size:42px !important;line-height:1;}#liteTiles.more .lite-tile span:last-child{font-size:16px !important;}</style>' +
-      '<div id="liteTopRow" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:9px 0 12px;">' +
-        '<div id="liteProfile" role="button" style="' + tileBox + 'font-size:14px;font-weight:700;letter-spacing:.02em;"><span style="font-size:24px;line-height:1;">&#128046;</span>Profile</div>' +
-        iconTile('tally', '&#128290;', 'Tally') + countTile('todo', 'To Do') + countTile('activity', 'Activity') +
-      '</div>' +
+      '<div id="liteTopRow" style="display:grid;grid-template-columns:' + topRowCols() + ';gap:6px;margin:9px 0 12px;">' + topRowHtml() + '</div>' +
       '<div id="litePad" style="position:relative;max-width:280px;margin:0 auto 18px;padding:16px 16px 8px;background:' + BLUE + ';border:2px solid #fff;border-radius:20px;">' +
         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px;">' +
           '<div id="liteDisplay" style="grid-column:span 2;background:#fff;border:2px solid #2E88C4;border-radius:10px;padding:0 4px;min-height:70px;box-sizing:border-box;font-size:30px;font-weight:700;color:#0C5A8E;text-align:center;display:flex;align-items:center;justify-content:center;">&nbsp;</div>' +
@@ -485,7 +495,9 @@
       page = p; var isMore = p === 'more', lay = layout();
       var T = document.getElementById('liteTiles'); T.className = isMore ? 'more' : '';
       T.innerHTML = tilesHtml(p); drawn = renderedLayout;
-      document.getElementById('liteTopRow').style.display = isMore ? 'none' : 'grid';
+      var tr = document.getElementById('liteTopRow');
+      tr.innerHTML = topRowHtml(); tr.style.gridTemplateColumns = topRowCols();
+      tr.style.display = isMore ? 'none' : 'grid';
       document.getElementById('litePad').style.display = isMore ? 'none' : 'block';
       var rm = hdrArrow('liteToMore', 'r', 'More'), lb = hdrArrow('liteToMain', 'l', 'Back to Main');
       if(rm) rm.style.display = (!isMore && lay.more.length) ? 'flex' : 'none';
