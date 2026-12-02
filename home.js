@@ -148,7 +148,8 @@
     ['bulk', 'Bulk', function(m){ return iconTile('bulk', '&#128295;', 'Bulk', m); }],
     ['askClaude', 'Ask Claude', function(m){ return iconTile('askClaude', '&#128172;', 'Ask Claude', m); }],
     ['utilities', 'Utilities', function(m){ return iconTile('utilities', '&#128736;&#65039;', 'Utilities', m); }],
-    ['voice', 'Voice', function(m){ return iconTile('voice', '&#127908;', 'Voice', m); }]
+    ['voice', 'Voice', function(m){ return iconTile('voice', '&#127908;', 'Voice', m); }],
+    ['vault', 'Vault', function(m){ return iconTile('vault', '&#128272;', 'Vault', m); }]
   ];
   var LAYOUT_KEY = 'champlite_home_layout';
   // { order: [keys], more: [keys] } from the saved settings; anything missing or unknown is fixed up.
@@ -430,6 +431,12 @@
         if(kind === 'farmOps'){ Lite.show('farmOps'); return; }
         if(kind === 'utilities'){ Lite.show('utilities'); return; }
         if(kind === 'voice'){ voiceSearch(); return; }
+        if(kind === 'vault'){
+          if(!Lite.vault) Lite.toast('Opening Vault\u2026');
+          Lite.loadExtra('vault').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.vault.open(); })
+            .catch(function(){ Lite.toast('Vault could not be loaded. Check your signal and try again.'); });
+          return;
+        }
         if(kind === 'askClaude'){
           if(!Lite.askClaude) Lite.toast('Opening Ask Claude\u2026');
           Lite.loadExtra('askclaude').then(function(){ if(alive() && !document.querySelector('.modal-backdrop')) Lite.askClaude.open(); })

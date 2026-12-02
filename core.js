@@ -66,7 +66,7 @@
     custom_ai_job_supply_entries: '/custom_ai_job_supply_entries?select=*'
   };
 
-  var Lite = { data: {}, TABLES: TABLES, version: 12, liveAt: {} };
+  var Lite = { data: {}, TABLES: TABLES, version: 13, liveAt: {} };
 
   // ---------- small helpers ----------
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
